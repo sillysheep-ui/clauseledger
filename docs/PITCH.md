@@ -70,3 +70,28 @@
   即拆出 stale_gold 44（标注缺口）、retrieval_miss 31、ok 39，把"要不要调检索"变成"先补标注"；
   门禁进 CI（误答=0、两类拒答 100%、AEC 不掉 5pp；PR 冒烟 + 夜间全量），行为套件 6/6
   （零动作、恰好 N 条、恢复不重复、非辖区不判定）。
+
+## 六、术语密集版（可审计运行时）
+
+- **可审计运行时（durable execution + HITL）**：以 checkpointed state machine 承载 11 个 stage，state 外置、
+  append-only event log 落地（SQLite WAL、single-writer），支持 crash 后 resume-from-checkpoint 与
+  事件级 replay；副作用侧采用 per-item idempotency key，把 at-least-once 投递收敛为**可观察的 effectively-once**
+  （崩溃恢复后 `applied=0 / reused=3`，重复审批返回 409 conflict）；HITL 双闸（judgement gate / action gate）
+  在 suspend 前完成 card materialization，杜绝 blind approval；authorization 采用 fail-closed：非辖区与未覆盖域
+  在 applicability 层 short-circuit（`judge.source=none`），不进入裁决器；observability 为 span-per-stage 的
+  OTel trace 树（8,916 spans）支撑 run 级回放；6 条 terminal-state assertion（零副作用、恰好 N 条、
+  幂等键唯一、恢复不重复）作为 behavioral contract 纳入 CI。
+
+术语对照（面试被追问时用）：
+
+| 术语 | 在我们的实现里 |
+|---|---|
+| durable execution / resume-from-checkpoint | `runs.step` 推进前落盘，重启从该 step 重入 |
+| event-sourced / append-only log | `run_events` 只追加、带 run 内 `seq`，可回放 |
+| single-writer + WAL | SQLite WAL，`BEGIN IMMEDIATE`，单进程写 |
+| effectively-once | at-least-once + per-item idempotency key（`INSERT OR IGNORE`） |
+| 409 conflict | 已完成的 run / 已消费的 gate 再提交时返回冲突 |
+| HITL suspend / blind approval | `PendingGate` 前先 `cards.build()` 写进 state，审批页非空 |
+| fail-closed authorization | coverage 不允许检索时直接判 unknown/blocked，不进判定器 |
+| span-per-stage | 每 step 一个 OTel span，一个 run 一棵 trace 树 |
+| terminal-state assertion | 只看 DB 终态（行数/键唯一/事件存在），不看自然语言 |
