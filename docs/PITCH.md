@@ -71,13 +71,11 @@
   门禁进 CI（误答=0、两类拒答 100%、AEC 不掉 5pp；PR 冒烟 + 夜间全量），行为套件 6/6
   （零动作、恰好 N 条、恢复不重复、非辖区不判定）。
 
-## 六、术语密集版（可审计运行时）
+## 六、术语与中文混排版（可审计运行时）
 
-- **可审计运行时（durable execution + HITL）**：11-stage checkpointed state machine + append-only event log
-  （SQLite WAL），崩溃 resume-from-checkpoint、事件可 replay；副作用按 per-item idempotency key 收敛为
-  **可观察的 effectively-once**（恢复后 `applied=0 / reused=3`，重复审批 409）；HITL 双闸 suspend 前先出卡；
-  applicability fail-closed（非辖区 short-circuit）；span-per-stage OTel trace 支撑 run 级回放；
-  6 条 terminal-state assertion 入 CI。
+- **可审计运行时**：11 步可恢复状态机 + 只追加事件日志（SQLite WAL），崩溃后从断点续跑、事件可回放；
+  副作用按条幂等，恢复后 `applied=0 / reused=3`、重复审批返回 409；双闸在暂停前先把卡片写进状态；
+  适用性校验 fail-closed（非辖区直接短路）；每步一个 OTel span 支撑 run 级回放；6 条终态断言纳入 CI。
 
 术语对照（面试被追问时用）：
 
