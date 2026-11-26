@@ -73,14 +73,11 @@
 
 ## 六、术语密集版（可审计运行时）
 
-- **可审计运行时（durable execution + HITL）**：以 checkpointed state machine 承载 11 个 stage，state 外置、
-  append-only event log 落地（SQLite WAL、single-writer），支持 crash 后 resume-from-checkpoint 与
-  事件级 replay；副作用侧采用 per-item idempotency key，把 at-least-once 投递收敛为**可观察的 effectively-once**
-  （崩溃恢复后 `applied=0 / reused=3`，重复审批返回 409 conflict）；HITL 双闸（judgement gate / action gate）
-  在 suspend 前完成 card materialization，杜绝 blind approval；authorization 采用 fail-closed：非辖区与未覆盖域
-  在 applicability 层 short-circuit（`judge.source=none`），不进入裁决器；observability 为 span-per-stage 的
-  OTel trace 树（8,916 spans）支撑 run 级回放；6 条 terminal-state assertion（零副作用、恰好 N 条、
-  幂等键唯一、恢复不重复）作为 behavioral contract 纳入 CI。
+- **可审计运行时（durable execution + HITL）**：11-stage checkpointed state machine + append-only event log
+  （SQLite WAL），崩溃 resume-from-checkpoint、事件可 replay；副作用按 per-item idempotency key 收敛为
+  **可观察的 effectively-once**（恢复后 `applied=0 / reused=3`，重复审批 409）；HITL 双闸 suspend 前先出卡；
+  applicability fail-closed（非辖区 short-circuit）；span-per-stage OTel trace 支撑 run 级回放；
+  6 条 terminal-state assertion 入 CI。
 
 术语对照（面试被追问时用）：
 
