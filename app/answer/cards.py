@@ -195,6 +195,7 @@ def verdict_card(judgement: dict, hits: list[dict], as_of: str | None = None) ->
 
     return {
         "kind": "verdict",
+        "method": "规则表计算 · 未调用模型",
         "verdict": verdict,
         "headline": headline,
         "score": {"known": known, "upper": upper, "standard": std, "gap": gap},
@@ -219,6 +220,7 @@ def standard_card(answer: dict, hits: list[dict], as_of: str | None = None) -> d
     ev = _evidence(hits)
     return {
         "kind": "standard",
+        "method": "检索取证 · 结论未交由模型生成",
         "headline": "找到了相关规定，但结论取决于你的具体情况",
         "items": [{"citation": e["citation"], "quote": e["quote"],
                    "page": e["page"], "doc_no": e["doc_no"],
@@ -242,13 +244,13 @@ def refusal_card(answer: dict, as_of: str | None = None) -> dict:
     reason = a.get("refusal") or a.get("reason") or ""
     searched = a.get("searched") or {}
     if kind == "not_covered":
-        headline = "没有接入这块政策，所以不能回答"
+        headline = "这块政策没有接入，所以不出判定"
     elif kind == "out_of_domain":
         headline = "这个问题不在本系统覆盖范围内"
     elif kind == "human_reject":
         headline = "人工复核认为证据不足，不出结论"
     else:
-        headline = "没有找到能直接回答的条款"
+        headline = "没有找到能支撑判定的条款"
     return {
         "kind": "refusal",
         "reason_kind": kind,

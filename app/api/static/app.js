@@ -75,7 +75,7 @@ function renderVerdict(c) {
   return `
   <div class="card">
     <div class="card-head"><span class="badge verdict">判定</span>
-      <div class="headline">${esc(c.headline)}</div></div>
+      <div class="headline">${esc(c.headline)}</div>${c.method ? `<div class="method">${esc(c.method)}</div>` : ""}</div>
     <div class="card-body">
       ${renderValidity(c)}
       ${direct ? `<div class="muted" style="margin:10px 0">直落条件，不适用评分办法。</div>` : bar(c.score)}
@@ -108,7 +108,7 @@ function renderStandard(c) {
   return `
   <div class="card">
     <div class="card-head"><span class="badge standard">标准</span>
-      <div class="headline">${esc(c.headline)}</div></div>
+      <div class="headline">${esc(c.headline)}</div>${c.method ? `<div class="method">${esc(c.method)}</div>` : ""}</div>
     <div class="card-body">
       ${renderValidity(c)}
       <div class="row"><div class="k">取决于</div>
@@ -125,7 +125,7 @@ function renderRefusal(c) {
   return `
   <div class="card">
     <div class="card-head"><span class="badge refusal">拒答</span>
-      <div class="headline">${esc(c.headline)}</div></div>
+      <div class="headline">${esc(c.headline)}</div>${c.method ? `<div class="method">${esc(c.method)}</div>` : ""}</div>
     <div class="card-body">
       <div class="row"><div class="k">原因</div><div class="v mono">${esc(c.reason_kind)}</div></div>
       <div class="row"><div class="k">检索范围</div><div class="v">
@@ -222,7 +222,7 @@ function renderTimeline(events) {
 function render(state) {
   current = state;
   const qline = state.question
-    ? `<div class="qline">问：${esc(state.question)}${state.year ? `　<span class="muted">（判定基准 ${state.year} 年）</span>` : ""}</div>`
+    ? `<div class="qline">你问：${esc(state.question)}${state.year ? `　<span class="muted">（判定基准 ${state.year} 年）</span>` : ""}</div>`
     : "";
   $("#result").innerHTML = `<div class="cardwrap">${qline}${renderCard(state.answer && state.answer.card)}</div>`;
   wireMore($("#result"));

@@ -116,3 +116,5 @@ blockquote.clamp.open{display:block;-webkit-line-clamp:unset;cursor:zoom-out}
 .validity div { margin-top: 4px; }
 
 .ctx { color: #6b7280; font-size: 12px; margin: -2px 0 6px 10px; }
+
+.method { color:#6b7280; font-size:12px; margin:-4px 0 10px; }
