@@ -161,10 +161,10 @@ function renderCard(c) {
   return renderRefusal(c);
 }
 
-function renderGate(g, runId, state) {
+function renderGate(g, runId, state, sel = "#gate") {
   if (!g && state && state.status === "running") {
     // 进程被 kill 掉后重新打开：库里留着 status=running / step=中断点
-    $("#gate").innerHTML = `
+    $(sel).innerHTML = `
       <div class="gate recover">
         <h2>上次进程中断</h2>
         <div class="q">这个 run 停在 <b>${esc(state.step)}</b> 步。状态在库里，
@@ -173,20 +173,22 @@ function renderGate(g, runId, state) {
           <button class="ok" data-act="recover">继续这个 run</button>
         </div>
       </div>`;
-    bindGate($("#gate"), runId);
+    bindGate($(sel), runId);
     return;
   }
-  if (!g) { $("#gate").innerHTML = ""; return; }
+  if (!g) { $(sel).innerHTML = ""; return; }
   const isAction = g.kind === "action";
-  const q = isAction ? "这次操作会产生外部副作用（写待办）。批准后才执行。" : "判定为不确定，需要人确认。";
+  const q = isAction
+    ? `这次会写 ${(g.payload && g.payload.action && g.payload.action.items || []).length} 条待办，每条都能回溯到上面的条款。`
+    : "这一步要你决定：按「未知」出结论，还是先补材料？";
   const items = (g.payload && g.payload.action && g.payload.action.items) || [];
   const list = items.length
     ? `<ul class="plain">${items.map((i) => `<li>${esc(i.text)}
         <span class="tag">${esc(i.doc_no)}</span></li>`).join("")}</ul>`
     : "";
-  $("#gate").innerHTML = `
+  $(sel).innerHTML = `
     <div class="gate">
-      <h2>${isAction ? "待批准：写入办理计划" : "待确认：判定不确定"}</h2>
+      <h2>${isAction ? "要我把这些写进待办吗？" : "要按「未知」出结论吗？"}</h2>
       <div class="q">${q}</div>
       ${list}
       <div class="acts">
@@ -194,7 +196,7 @@ function renderGate(g, runId, state) {
         <button class="no" data-act="${isAction ? "deny" : "reject"}">拒绝</button>
       </div>
     </div>`;
-  bindGate($("#gate"), runId);
+  bindGate($(sel), runId);
 }
 
 function bindGate(box, runId) {
@@ -231,6 +233,7 @@ function renderChat(state) {
     ${q ? `<div class="msg user"><div class="bubble">${esc(q)}</div></div>` : ""}
     ${rep ? `<div class="msg bot"><div class="bubble">${esc(rep.text)}${askHtml}</div></div>` : ""}
     ${card ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderCard(card)}</details>` : ""}
+    ${state.gate || (state.status === "running") ? `<div class="msg bot"><div class="bubble" id="chat-gate"></div></div>` : ""}
   </div>`;
 }
 
@@ -238,7 +241,8 @@ function render(state) {
   current = state;
   $("#result").innerHTML = renderChat(state);
   wireMore($("#result"));
-  renderGate(state.gate, state.run_id, state);
+  renderGate(state.gate, state.run_id, state, "#chat-gate");
+  $("#gate").innerHTML = "";
   $("#coverage").textContent = coverageLine(state);
   if (state.run_id) {
     $("#runmeta").textContent = `run ${state.run_id.slice(0, 8)} · ${state.status} · ${state.step}`;
