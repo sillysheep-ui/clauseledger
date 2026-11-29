@@ -118,3 +118,16 @@ blockquote.clamp.open{display:block;-webkit-line-clamp:unset;cursor:zoom-out}
 .ctx { color: #6b7280; font-size: 12px; margin: -2px 0 6px 10px; }
 
 .method { color:#6b7280; font-size:12px; margin:-4px 0 10px; }
+
+.chat { display:flex; flex-direction:column; gap:10px; }
+.msg { display:flex; }
+.msg.user { justify-content:flex-end; }
+.msg .bubble { max-width: 86%; padding:12px 14px; border-radius:12px; line-height:1.7; font-size:14px; }
+.msg.user .bubble { background:#111827; color:#fff; }
+.msg.bot .bubble { background:#fff; border:1px solid #e5e7eb; }
+.ask { margin-top:8px; padding-top:8px; border-top:1px dashed #e5e7eb; }
+.ask-h { font-size:12px; color:#6b7280; margin-bottom:4px; }
+.ask .tag { margin:0 6px 6px 0; }
+details.evidence { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:10px 14px; }
+details.evidence > summary { cursor:pointer; color:#374151; font-size:13px; }
+details.evidence[open] > summary { margin-bottom:10px; }

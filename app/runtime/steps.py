@@ -118,13 +118,15 @@ def gate_judgement(state, decision):
         return
     # 停住之前先把"草稿卡"放进 state：人要在**看到卡**的情况下决定批不批，
     # 否则界面只有一个"待确认"按钮，等于让人盲批。
-    from app.answer import cards
-    state.answer = {**(state.answer or {}), "card": cards.build(state),
+    from app.answer import cards, reply
+    card = cards.build(state)
+    state.answer = {**(state.answer or {}), "card": card,
+                    "reply": reply.build(state, card),
                     "text": "（待人工确认）"}
     raise PendingGate("judgement",
                       {"judgement": j, "hits": state.hits[:3],
                        "card": state.answer["card"]},
-                      "判定结果是「未知」，需要人确认是补材料还是按未知返回")
+                      "这一步要你决定：按「未知」出结论，还是先补材料")
 
 
 def compose(state, decision):
@@ -133,11 +135,12 @@ def compose(state, decision):
     三种卡：能判定 → 判定卡；有条款、缺你的信息 → 标准卡；没接入/没政策 → 拒答卡。
     每句话要么是条款的逐字片段，要么被标成"需要你确认"。
     """
-    from app.answer import cards
+    from app.answer import cards, reply
 
     card = cards.build(state)
     card = _attach_draft(state, card)
     state.answer = {**(state.answer or {}), "card": card,
+                    "reply": reply.build(state, card),
                     "text": card.get("headline", ""),
                     "citations": [e["citation"] for e in card.get("evidence", [])]}
 

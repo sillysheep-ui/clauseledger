@@ -219,12 +219,24 @@ function renderTimeline(events) {
   const box = $("#timeline"); box.scrollTop = box.scrollHeight;
 }
 
+function renderChat(state) {
+  const q = state.question || "";
+  const rep = (state.answer && state.answer.reply) || null;
+  const card = state.answer && state.answer.card;
+  const ask = (rep && rep.ask) || [];
+  const n = card ? ((card.evidence || []).length) : 0;
+  const askHtml = ask.length ? `<div class="ask"><div class="ask-h">需要你确认</div>
+      ${ask.map((a) => `<span class="tag">${esc(a)}</span>`).join("")}</div>` : "";
+  return `<div class="chat">
+    ${q ? `<div class="msg user"><div class="bubble">${esc(q)}</div></div>` : ""}
+    ${rep ? `<div class="msg bot"><div class="bubble">${esc(rep.text)}${askHtml}</div></div>` : ""}
+    ${card ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderCard(card)}</details>` : ""}
+  </div>`;
+}
+
 function render(state) {
   current = state;
-  const qline = state.question
-    ? `<div class="qline">你问：${esc(state.question)}${state.year ? `　<span class="muted">（判定基准 ${state.year} 年）</span>` : ""}</div>`
-    : "";
-  $("#result").innerHTML = `<div class="cardwrap">${qline}${renderCard(state.answer && state.answer.card)}</div>`;
+  $("#result").innerHTML = renderChat(state);
   wireMore($("#result"));
   renderGate(state.gate, state.run_id, state);
   $("#coverage").textContent = coverageLine(state);
@@ -252,7 +264,7 @@ $("#ask").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const q = $("#q").value.trim();
   if (!q) return;
-  const btn = $(".go"); btn.disabled = true; btn.textContent = "查询中…";
+  const btn = $(".go"); btn.disabled = true; btn.textContent = "判定中…";
   try {
     let profile = {};
     try { profile = JSON.parse($("#profile").value || "{}"); } catch { profile = {}; }
@@ -264,7 +276,7 @@ $("#ask").addEventListener("submit", async (ev) => {
   } catch (e) {
     $("#result").innerHTML = `<div class="card"><div class="card-body">
       <div class="tag bad">请求失败</div><div class="muted">${esc(e.message)}</div></div></div>`;
-  } finally { btn.disabled = false; btn.textContent = "查询"; }
+  } finally { btn.disabled = false; btn.textContent = "出具判定"; }
 });
 
 document.querySelectorAll(".chip").forEach((c) => {
