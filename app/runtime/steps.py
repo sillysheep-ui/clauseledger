@@ -78,6 +78,11 @@ def judge(state, decision):
     会得出"已知 0 分、差 72 分"这种看起来煞有介事、实际毫无意义的结论。
     """
     q = state.question
+    if (state.answer or {}).get("kind") == "clarify":
+        # 模型判"还缺信息"：不是风险门控，走追问卡，不停 gate
+        state.judgement = {"verdict": "unknown", "source": "none", "clarify": True,
+                           "missing": (state.answer or {}).get("reason") or ""}
+        return
     if state.coverage and not state.coverage.get("allows_retrieval"):
         state.judgement = {"verdict": "unknown", "source": "none", "blocked": True,
                            "reason": state.coverage.get("message") or "未接入"}
@@ -109,6 +114,8 @@ def judge(state, decision):
 
 def gate_judgement(state, decision):
     j = state.judgement or {}
+    if j.get("clarify"):
+        return                      # 追问卡不需要人工批准
     # 没有判定器时不出判定，走标准卡；让"缺规则"去拦人，等于每道题都拦
     if not j.get("source") or j.get("source") == "none":
         return

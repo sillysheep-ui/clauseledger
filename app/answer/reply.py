@@ -34,6 +34,12 @@ def build(state, card: dict | None = None) -> dict:
     kind = card.get("kind")
     n_ev = len(card.get("evidence") or [])
 
+    if kind == "clarify":
+        missing = _clean(card.get("missing"), 3)
+        text = ("这个我还答不准——" + ("、".join(missing) if missing else "你的具体情况")
+                + "。补一句就行，我再按条款算一遍。")
+        return {"text": text, "ask": missing, "n_evidence": n_ev}
+
     if kind == "verdict":
         score = card.get("score") or {}
         known, std = score.get("known"), score.get("standard")

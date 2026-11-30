@@ -25,7 +25,7 @@ class Engine:
 
     # ---- 创建 ----
     def start(self, question: str, profile: dict | None = None,
-              session_id: str | None = None) -> RunState:
+              session_id: str | None = None, advance: bool = True) -> RunState:
         given = dict(profile or {})
         # 会话记忆：这一轮给了画像就写成新事实（改口会保留旧行），没给就沿用。
         # 只继承"用户说过的事实"，不继承上一轮的结论/证据（结论必须重算）。
@@ -39,7 +39,7 @@ class Engine:
                           {"question": question, "session_id": session_id,
                            "profile_inherited": (not given) and bool(profile),
                            "facts_changed": changed})
-        return state
+        return self.advance(state) if advance else state
 
     def save_plan(self, run_id: str) -> RunState:
         """用户点「保存为办理清单」：把已完成的 run 重新推进到写清单那一步。
@@ -120,7 +120,7 @@ class Engine:
             approvals: dict[str, dict] | None = None) -> RunState:
         """一路跑到结束；`approvals` 按门槛类型预先给决定，用于批处理/测试。"""
         approvals = approvals or {}
-        state = self.start(question, profile)
+        state = self.start(question, profile, advance=False)
         # 测试/批处理里预先给"批准写清单"，等价于用户先点了「保存为办理清单」
         if "action" in approvals:
             state.want_plan = True

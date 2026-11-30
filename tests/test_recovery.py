@@ -20,7 +20,7 @@ def engine(tmp_path, monkeypatch):
 
 
 def test_resume_running_state_after_crash_between_steps(engine, monkeypatch):
-    s = engine.start("失业保险金能领多久")
+    s = engine.start("失业保险金能领多久", advance=False)
     # 模拟"进程在第一个 step 之前被 kill"：库里留着 status=running / step=normalize
     real = steps.STEPS_FN["normalize"]
     monkeypatch.setitem(steps.STEPS_FN, "normalize",

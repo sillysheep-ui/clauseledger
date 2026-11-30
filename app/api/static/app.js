@@ -1,6 +1,7 @@
 /* 界面只做三件事：提问、渲染卡片、提交审批。所有判断都在服务端。 */
 const $ = (s) => document.querySelector(s);
 let current = null;
+let LAST = { q: "", clarify: false };
 const SID = (() => {
   let v = localStorage.getItem("cl_sid");
   if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); localStorage.setItem("cl_sid", v); }
@@ -163,7 +164,18 @@ function renderCard(c) {
   if (!c) return `<div class="card"><div class="card-body muted">没有卡片（流程未到 compose）</div></div>`;
   if (c.kind === "verdict") return renderVerdict(c);
   if (c.kind === "standard") return renderStandard(c);
+  if (c.kind === "clarify") return renderClarify(c);
   return renderRefusal(c);
+}
+
+function renderClarify(c) {
+  const miss = (c.missing || []).map((m) => `<span class="tag">${esc(m)}</span>`).join("");
+  return `<div class="card">
+    <div class="card-head"><span class="badge ask">还差一点</span>
+      <h1>${esc(c.headline || "要回答这个，还差一点信息")}</h1></div>
+    ${miss ? `<div class="ask">补一句就行：<div class="tags">${miss}</div></div>` : ""}
+    ${renderEvidence(c, 2)}
+  </div>`;
 }
 
 function renderGate(g, runId, state, sel = "#gate") {
@@ -246,7 +258,9 @@ function renderChat(state) {
   return `<div class="chat">
     ${q ? `<div class="msg user"><div class="bubble">${esc(q)}</div></div>` : ""}
     ${rep ? `<div class="msg bot"><div class="bubble">${esc(rep.text)}${askHtml}</div></div>` : ""}
-    ${card ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderCard(card)}</details>` : ""}
+    ${card && card.kind === "clarify"
+      ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderEvidence(card, 6)}</details>`
+      : card ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderCard(card)}</details>` : ""}
     ${saveHtml}
     ${state.gate || (state.status === "running") ? `<div id="chat-gate"></div>` : ""}
   </div>`;
@@ -254,6 +268,8 @@ function renderChat(state) {
 
 function render(state) {
   current = state;
+  const _card = (state.answer || {}).card || null;
+  LAST = { q: state.question || LAST.q, clarify: !!(_card && _card.kind === "clarify") };
   $("#result").innerHTML = renderChat(state);
   wireMore($("#result"));
   renderGate(state.gate, state.run_id, state, "#chat-gate");
@@ -301,7 +317,9 @@ $("#ask").addEventListener("submit", async (ev) => {
   try {
     let profile = {};
     try { profile = JSON.parse($("#profile").value || "{}"); } catch { profile = {}; }
-    const s = await api("/api/runs", { question: q, profile, session_id: SID });
+    // 上一轮是追问：把用户的补充并回原问题，否则下一轮只剩一句"上海"，检索无从下手
+    const question = (LAST.clarify && !q.includes(LAST.q)) ? `${LAST.q}（补充：${q}）` : q;
+    const s = await api("/api/runs", { question, profile, session_id: SID });
     render(s);
     const full = await api(`/api/runs/${s.run_id}?events=1`);
     renderTimeline(full.events);

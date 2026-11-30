@@ -273,6 +273,8 @@ def build(state) -> dict:
     as_of = answer.get("as_of") or (getattr(state, "year", None) and f"{state.year}-12-31")
 
     kind = answer.get("kind")
+    if kind == "clarify":
+        return clarify_card(answer, hits, as_of)
     if answer.get("refusal") or kind in ("not_covered", "out_of_domain",
                                          "insufficient", "human_reject"):
         return refusal_card({**answer, "hits": hits}, as_of)
@@ -286,6 +288,27 @@ def build(state) -> dict:
     if hits:
         return standard_card(answer, hits, as_of)
     return refusal_card({**answer, "kind": kind or "insufficient", "hits": []}, as_of)
+
+
+def clarify_card(answer: dict, hits: list[dict], as_of: str | None = None) -> dict:
+    """模型说"还缺信息"：把缺的那几项问回去，别硬答。"""
+    a = answer or {}
+    missing = [m for m in str(a.get("reason") or "").split("；") if m][:3]
+    ev = _evidence(hits[:2])
+    return {
+        "kind": "clarify",
+        "method": "检索取证 · 还缺信息，未下结论",
+        "headline": "要回答这个，还差一点信息",
+        "missing": missing,
+        "items": [{"citation": e["citation"], "quote": e["quote"], "page": e["page"],
+                   "doc_no": e["doc_no"], "context": e.get("context") or "",
+                   "heading": e.get("heading") or ""} for e in ev],
+        "reason": a.get("reason") or "",
+        "confidence": a.get("confidence") or "medium",
+        "evidence": ev,
+        "as_of": as_of,
+        "not_claimed": ["没有在信息不足时给出结论"],
+    }
 
 
 def headline(card: dict) -> str:

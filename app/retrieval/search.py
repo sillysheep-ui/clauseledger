@@ -548,6 +548,11 @@ def decide(p: Pool, out: list[Hit], *, k: int, as_of: str,
                           gap=_gap(p.qt), as_of=as_of, confidence="low",
                           grades=jd.to_dict())
         hits = _grade.reorder(hits, jd.labels)[:k]
+        if jd.decision == "ask" and jd.missing:
+            return Answer(hits, "；".join(jd.missing[:3]), "clarify", n_docs, len(out),
+                          searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
+                          as_of=as_of, confidence="medium", conf_score=_ff,
+                          grades=jd.to_dict())
         return Answer(hits, "", "ok", n_docs, len(out),
                       searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
                       as_of=as_of, confidence=("high" if jd.decision == "answer" else "medium"),
