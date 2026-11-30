@@ -248,6 +248,10 @@ function renderChat(state) {
   const n = card ? ((card.evidence || []).length) : 0;
   const askHtml = ask.length ? `<div class="ask"><div class="ask-h">需要你确认</div>
       ${ask.map((a) => `<span class="tag">${esc(a)}</span>`).join("")}</div>` : "";
+  const hop = (state.answer && state.answer.plan) || null;
+  const hopHtml = hop && (hop.queries || []).length ? `<div class="hop">第一轮不够，我补查了
+      ${hop.queries.map((x) => `<span class="tag">${esc(x)}</span>`).join("")}
+      ${hop.added ? `<span class="muted">（多拿到 ${hop.added} 条依据）</span>` : ""}</div>` : "";
   const j = state.judgement || {};
   const actionable = ["satisfied", "direct"].includes(j.verdict) && !j.rejected;
   const saved = state.action && state.action.result;
@@ -258,6 +262,7 @@ function renderChat(state) {
   return `<div class="chat">
     ${q ? `<div class="msg user"><div class="bubble">${esc(q)}</div></div>` : ""}
     ${rep ? `<div class="msg bot"><div class="bubble">${esc(rep.text)}${askHtml}</div></div>` : ""}
+    ${hopHtml}
     ${card && card.kind === "clarify"
       ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderEvidence(card, 6)}</details>`
       : card ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderCard(card)}</details>` : ""}

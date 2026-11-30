@@ -239,3 +239,15 @@ python -m app.retrieval.index             # 重建索引
 - **加密 PDF**：政务文件常见"打开密码为空"的权限加密，`pypdf` 会抛 `RuntimeError`。
   现在整段 try 包住，失败就转 OCR 渲染（`pypdfium2` 能打开这类文件）。
 - **`.doc` 依赖 macOS**：`textutil` 只在 macOS 有。换 Linux 部署要补 `antiword` 或 LibreOffice，属于已知移植成本。
+
+## 多跳补检索（`app/retrieval/plan.py`）
+
+第一轮判决是 `ask` / `refuse`（或没有候选、首条覆盖率过低）时，让模型说出**再查什么**：
+
+- 输出只有检索词（≤3 条），不含结论、不含文号；解析失败就当没参与；
+- 补检索走同一条 `search_result(..., multi=False)` 管线（同过滤、同 as_of、同排序）；
+- 合并按条款 id 去重、保持先后顺序；合并后再判一次，只有判成 `answer` 才采用；
+- 仍不够就按原判决回，但把 `plan={queries,rounds,added}` 挂在 `Answer` 上——界面显示
+  "第一轮不够，我补查了…（多拿到 N 条依据）"，拒答也要能自证努力过。
+
+成本：一次补检索 = 1 次规划 + ≤3 次检索 + 1 次复核；模型不可用时 `enabled()` 为假，退回纯阈值路径。

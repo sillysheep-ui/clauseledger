@@ -130,6 +130,8 @@ class Answer:
     conf_score: float | None = None
     # 语义判据（grade.py）的原始判决：哪个候选 relevant、模型说缺什么。
     grades: dict | None = None
+    # 多跳补检索的痕迹：补了哪些查询、加了几条证据（审计与界面都用它）。
+    plan: dict | None = None
 
     @property
     def refused(self) -> bool:
@@ -509,18 +511,22 @@ def rank_candidates(cands: list[Cand], p: Pool, *, year: int | None,
 def decide(p: Pool, out: list[Hit], *, k: int, as_of: str,
            min_answer: float = MIN_ANSWER,
            min_score_strong: float = MIN_SCORE_STRONG,
-           min_margin_strong: float = MIN_MARGIN_STRONG) -> Answer:
-    """决策层：只回答"敢不敢说"，不改顺序。"""
+           min_margin_strong: float = MIN_MARGIN_STRONG,
+           multi: bool = True) -> Answer:
+    """决策层：只回答"敢不敢说"，不改顺序。
+
+    顺序：算分 → 语义判据 → （不够时）补检索一轮 → 按最终判决出卡。
+    多跳只做一轮、最多 3 条子查询；补完仍不够就按原来的判决回，不无限追。
+    """
     n_docs = len({h.clause.doc_no for h in out})
     if not out:
-        return Answer([], "没有条款达到相关性下限", "insufficient", n_docs, 0,
-                      searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt), as_of=as_of)
-    if min_answer > 0 and out[0].coverage < min_answer:
-        return Answer([], f"首条条款只覆盖 {out[0].coverage:.0%} 的提问词", "insufficient",
-                      n_docs, len(out), searched=_searched(n_docs, len(p.qt)),
-                      gap=_gap(p.qt), as_of=as_of)
-    # 生产判据只有一条：三项加权 >= 阈值（见 confidence.py）。覆盖率只用于展示。
-    # 模型不可用时才退回"分数 + 分差"的降级判据。
+        # 一条候选都没有：仍可以问模型"该往哪查"，但不无限追——补一轮就停。
+        hop, info = (_multihop(p, [], None, k=k, as_of=as_of, n_out=0, ff=None)
+                     if multi and len(p.qt) >= 2 else (None, None))
+        return hop or Answer([], "没有条款达到相关性下限", "insufficient", n_docs, 0,
+                             searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
+                             as_of=as_of, plan=info)
+    cov_low = min_answer > 0 and out[0].coverage < min_answer
     margin = out[0].score - (out[1].score if len(out) > 1 else 0.0)
     _cos = _conf.cosine(p.query, out[0].child or out[0].clause.text)
     _rr = getattr(out[0], "_rr", None)
@@ -534,39 +540,51 @@ def decide(p: Pool, out: list[Hit], *, k: int, as_of: str,
                (_AGREE is False and out[0].score < 5.0)
     hits = _attach_related(p.query, _prefer_effective(_collapse(out), as_of)[:k], p.clauses)
 
-    # 语义判据（模型）：判"这条能不能支撑回答"，替代分数阈值。
-    # 模型不可用/解析失败 → jd=None → 退回下面的阈值判据。
     try:
         from app.retrieval import grade as _grade
         jd = _grade.judge(p.query, hits) if _grade.enabled() else None
     except Exception:  # noqa: BLE001
         jd = None
+
+    # 一轮补检索：判决是 ask/refuse、或压根没有语义判据但分数很弱、或首条覆盖太低
+    need_hop = multi and (
+        (jd is not None and jd.decision in ("ask", "refuse"))
+        or jd is None or cov_low)
+    hop: Answer | None = None
+    hop_info: dict | None = None
+    if need_hop:
+        hop, hop_info = _multihop(p, hits, jd, k=k, as_of=as_of, n_out=len(out), ff=_ff)
+
+    if cov_low and not (jd is not None and jd.decision == "answer"):
+        return Answer([], f"首条条款只覆盖 {out[0].coverage:.0%} 的提问词", "insufficient",
+                      n_docs, len(out), searched=_searched(n_docs, len(p.qt)),
+                      gap=_gap(p.qt), as_of=as_of, plan=hop_info)
     if jd is not None:
         if jd.decision == "refuse":
             return Answer([], jd.reason or "没有能直接支撑回答的条款", "no_direct_clause",
                           n_docs, len(out), searched=_searched(n_docs, len(p.qt)),
                           gap=_gap(p.qt), as_of=as_of, confidence="low",
-                          grades=jd.to_dict())
+                          grades=jd.to_dict(), plan=hop_info)
         hits = _grade.reorder(hits, jd.labels)[:k]
         if jd.decision == "ask" and jd.missing:
             return Answer(hits, "；".join(jd.missing[:3]), "clarify", n_docs, len(out),
                           searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
                           as_of=as_of, confidence="medium", conf_score=_ff,
-                          grades=jd.to_dict())
+                          grades=jd.to_dict(), plan=hop_info)
         return Answer(hits, "", "ok", n_docs, len(out),
                       searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
                       as_of=as_of, confidence=("high" if jd.decision == "answer" else "medium"),
-                      conf_score=_ff, grades=jd.to_dict())
+                      conf_score=_ff, grades=jd.to_dict(), plan=hop_info)
 
     if weak:
         return Answer(hits,
                       "没有找到直接对应的条款；以下文件与问题共享部分关键词，但可能不是你要的规定",
                       "no_direct_clause", n_docs, len(out),
                       searched=_searched(n_docs, len(p.qt)), as_of=as_of,
-                      confidence="low", conf_score=_ff)
+                      confidence="low", conf_score=_ff, plan=hop_info)
     return Answer(hits, "", "ok", n_docs, len(out),
                   searched=_searched(n_docs, len(p.qt)), as_of=as_of,
-                  confidence="high", conf_score=_ff)
+                  confidence="high", conf_score=_ff, plan=hop_info)
 
 
 def _prepare(query: str, k: int, *, as_of: str | None = None,
@@ -626,19 +644,60 @@ def ranked_clauses(query: str, k: int = 30, *, as_of: str | None = None,
     return out[:k]
 
 
+def _multihop(p: Pool, hits: list[Hit], jd, *, k: int, as_of: str,
+              n_out: int, ff: float | None) -> tuple[Answer | None, dict | None]:
+    """第一轮不够时补检索一次。返回 (结论或 None, 补检索痕迹或 None)。
+
+    痕迹哪怕没救回来也要带回去：界面要能说"我补查了、但还是不够"，
+    否则用户看到的拒答像是我们没努力。
+    """
+    try:
+        from app.retrieval import grade as _grade
+        from app.retrieval import plan as _plan
+        qs = _plan.plan(p.query, hits, jd) if _plan.enabled() else []
+    except Exception:  # noqa: BLE001
+        return None, None
+    if not qs:
+        return None, None
+    info = {"queries": [q["q"] for q in qs], "rounds": 2, "added": 0}
+    extra: list[Hit] = []
+    for item in qs:
+        try:
+            a2 = search_result(item["q"], k=5, multi=False, as_of=as_of)
+        except Exception:  # noqa: BLE001
+            continue
+        extra += list(a2.hits)
+    if not extra:
+        return None, info
+    merged = _plan.merge(hits, extra, limit=max(k, 10))
+    info["added"] = len(merged) - len(hits)
+    try:
+        jd2 = _grade.judge(p.query, merged) if _grade.enabled() else None
+    except Exception:  # noqa: BLE001
+        jd2 = None
+    if jd2 is None or jd2.decision != "answer":
+        return None, info
+    shown = _grade.reorder(merged, jd2.labels)[:k]
+    n_docs = len({h.clause.doc_no for h in shown})
+    return Answer(shown, "", "ok", n_docs, n_out,
+                  searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt), as_of=as_of,
+                  confidence="high", conf_score=ff, grades=jd2.to_dict(), plan=info), info
+
+
 def search_result(query: str, k: int = 8, *, status: tuple[str, ...] | None = None,
                   as_of: str | None = None,
                   min_score: float = MIN_SCORE, min_coverage: float = MIN_COVERAGE,
                   min_cand_cov: float = MIN_CAND_COV, min_answer: float = MIN_ANSWER,
                   min_score_strong: float = MIN_SCORE_STRONG,
-                  min_margin_strong: float = MIN_MARGIN_STRONG) -> Answer:
+                  min_margin_strong: float = MIN_MARGIN_STRONG,
+                  multi: bool = True) -> Answer:
     prep = _prepare(query, k, as_of=as_of, min_score=min_score, min_cand_cov=min_cand_cov)
     if isinstance(prep, Answer):
         return prep
     p, out, _as_of = prep
     return decide(p, out, k=k, as_of=_as_of, min_answer=min_answer,
                   min_score_strong=min_score_strong,
-                  min_margin_strong=min_margin_strong)
+                  min_margin_strong=min_margin_strong, multi=multi)
 
 
 def _rank_at(doc_no: str, as_of: str) -> int:

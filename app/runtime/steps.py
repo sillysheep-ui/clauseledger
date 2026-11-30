@@ -68,7 +68,8 @@ def retrieve(state, decision):
     a = search_result(state.question, k=5)
     state.hits = [_hit_dict(h) for h in a.hits]
     state.answer = {**(state.answer or {}), "kind": a.kind, "reason": a.reason,
-                    "searched": a.searched, "as_of": a.as_of, "n_candidates": a.n_candidates}
+                    "searched": a.searched, "as_of": a.as_of, "n_candidates": a.n_candidates,
+                    "plan": a.plan, "grades": a.grades}
 
 
 def judge(state, decision):
