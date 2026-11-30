@@ -1,0 +1,33 @@
+[
+  {
+    "session": "mem-a",
+    "note": "先给博士（直落），后面改成硕士五项（62 分，不足 72）",
+    "turns": [
+      {"question": "博士毕业落户能加多少分", "profile": {"degree": "phd"},
+       "expect_verdict": "direct", "expect_facts": {"degree": "phd"}},
+      {"question": "还是刚才那个情况", "profile": {},
+       "expect_verdict": "direct", "expect_facts": {"degree": "phd"}},
+      {"question": "其实我是硕士，成绩前25%，一类高校，CET-6，计算机研究生",
+       "profile": {"degree": "master", "school_tier": 1, "gpa_rank": "a",
+                   "foreign": "cet6_or_tem8", "computer": "grad"},
+       "expect_verdict": "unknown",
+       "expect_facts": {"degree": "master", "school_tier": 1, "gpa_rank": "a",
+                        "foreign": "cet6_or_tem8", "computer": "grad"}}
+    ]
+  },
+  {
+    "session": "mem-b",
+    "note": "分两轮补齐资料，每轮只给一部分",
+    "turns": [
+      {"question": "硕士毕业落户能加多少分", "profile": {"degree": "master"},
+       "expect_verdict": "unknown", "expect_facts": {"degree": "master"}},
+      {"question": "学校是一类高校", "profile": {"school_tier": 1},
+       "expect_verdict": "unknown", "expect_facts": {"degree": "master", "school_tier": 1}},
+      {"question": "成绩前25%，CET-6，计算机研究生",
+       "profile": {"gpa_rank": "a", "foreign": "cet6_or_tem8", "computer": "grad"},
+       "expect_verdict": "unknown",
+       "expect_facts": {"degree": "master", "school_tier": 1, "gpa_rank": "a",
+                        "foreign": "cet6_or_tem8", "computer": "grad"}}
+    ]
+  }
+]

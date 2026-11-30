@@ -16,6 +16,11 @@ from .gates import PendingGate, decide
 
 PROCESSED = Path("data/processed")
 LUOHU_KW = ("落户", "积分", "应届", "72 分", "72分")
+# 画像里出现这些键，说明这轮上下文仍是落户；用于接住"那硕士呢""还是刚才那个"这类追问。
+LUOHU_PROFILE_KEYS = ("degree", "school_tier", "gpa_rank", "foreign", "computer",
+                      "honor", "competition", "employer", "direct")
+OTHER_DOMAIN_KW = ("失业", "养老", "医保", "工伤", "生育", "劳动", "合同", "工资",
+                   "加班", "年休假", "社保", "公积金", "职称", "档案")
 
 
 # ---------- helpers ----------
@@ -82,7 +87,10 @@ def judge(state, decision):
         state.judgement = {"verdict": "unknown", "source": "none", "blocked": True,
                            "reason": f"{state.city}尚未接入判定器"}
         return
-    if any(k in q for k in LUOHU_KW) and state.profile:
+    asks_luohu = any(k in q for k in LUOHU_KW)
+    carries_luohu = bool(state.profile) and any(k in state.profile for k in LUOHU_PROFILE_KEYS)
+    is_luohu = asks_luohu or (carries_luohu and not any(k in q for k in OTHER_DOMAIN_KW))
+    if is_luohu and state.profile:
         from app.judgement.luohu import evaluate
         v = evaluate(state.profile)
         state.judgement = {"verdict": v.verdict, "total_known": v.total_known,

@@ -9,6 +9,9 @@ eval-full:
 eval-behavior:
 	uv run python -m tools.eval_behavior
 
+eval-memory:
+	$(PY) -m tools.eval_memory
+
 eval-citation:
 	uv run python -m tools.eval_citation --sample 50
 

@@ -70,6 +70,18 @@ CREATE TABLE IF NOT EXISTS profile_facts (
   created_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_facts_session ON profile_facts(session_id, key, status);
+-- dreaming 的产物只落这里，等人确认后才进 profile_facts。
+CREATE TABLE IF NOT EXISTS memory_candidates (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  kind       TEXT NOT NULL,          -- override | missing_slot
+  key        TEXT NOT NULL,
+  value      TEXT NOT NULL DEFAULT '{}',
+  reason     TEXT NOT NULL DEFAULT '',
+  status     TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  UNIQUE(session_id, kind, key, value)
+);
 """
 
 

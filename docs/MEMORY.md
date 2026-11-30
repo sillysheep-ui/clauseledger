@@ -176,3 +176,27 @@ create index on profile_facts (tenant_id, user_id, slot, created_at desc);
 **dreaming 的最小形态（未实现）**：夜间扫当天 `run_events` → 产出两类候选
 （"用户改口"、"反复缺失的槽位"）→ 写 `memory_candidates` → 次日首轮提示用户确认；
 不碰 `active`，不做自动合并。
+
+## 怎么测"记忆有没有用"
+
+判据：**记忆的效果必须落在判定上**。判定是代码算的、有 gold verdict，可以二值判，
+不受"回复像不像"影响。四个数（`python -m tools.eval_memory`，用例在 `eval/memory_cases.json`）：
+
+| 指标 | 定义 | 当前 | 门槛 |
+|---|---|---|---|
+| `verdict_accuracy_memory` | 同一会话连续追问，判定正确的比例 | **100%（6/6）** | ≥ baseline + 10pp |
+| `verdict_accuracy_baseline` | 每轮当新会话（只给当轮画像） | 83%（5/6） | — |
+| `inherit_accuracy` | 每轮结束后的 active 事实与期望集合一致 | **100%（6/6）** | ≥ 95% |
+| `leaks` | 换 session 后带出别人的事实 | **0** | 必须 0 |
+
+用例覆盖四类场景：改口（博士→硕士五项）、跨轮累积（分三轮补资料）、无关键词追问
+（"还是刚才那个情况"）、会话隔离（另一个 session 拿不到）。每条用例带 `expect_verdict`
+与 `expect_facts`，跑真实 pipeline（`RERANK=0`、`GENERATE=0`，以便无模型、秒级）。
+
+**刻意不测的**：
+- 回复措辞（不是这个功能的判据）；
+- 模型抽取事实的准确率（`inferred` 目前没有入口，等有了要人工标 50 条）；
+- 长期漂移（需要时间；用 `stale_facts(days=...)` 的注入时钟测，不是真等 180 天）。
+
+**下一步**：把用例扩到 20 个会话 × 3 轮（覆盖缺槽位追问、改口后判定翻转、过期事实），
+并把这四个数接进 `tools/eval_gate.py`。

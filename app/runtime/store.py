@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from . import db, events
@@ -139,6 +140,49 @@ class Store:
                     (session_id, key, payload, source, cur["id"] if cur else None, now()))
                 changed.append(key)
         return changed
+
+    # ---- dreaming 的候选（只写不生效） ---
+    def add_candidate(self, session_id: str, kind: str, key: str,
+                      value: object, reason: str) -> bool:
+        """写一条候选；重复（同 session/kind/key/value）直接忽略。返回是否新增。"""
+        if backend() == "files":
+            return False
+        payload = json.dumps(value, ensure_ascii=False)
+        with db.tx() as conn:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO memory_candidates(session_id,kind,key,value,reason,"
+                "created_at) VALUES(?,?,?,?,?,?)",
+                (session_id, kind, key, payload, reason, now()))
+            return cur.rowcount > 0
+
+    def candidates(self, session_id: str | None = None) -> list[dict]:
+        if backend() == "files":
+            return []
+        sql = ("SELECT id,session_id,kind,key,value,reason,status,created_at "
+               "FROM memory_candidates")
+        args: tuple = ()
+        if session_id:
+            sql += " WHERE session_id=?"
+            args = (session_id,)
+        rows = db.connect().execute(sql + " ORDER BY id", args).fetchall()
+        return [dict(r, value=json.loads(r["value"])) for r in rows]
+
+    def stale_facts(self, session_id: str | None, days: int = 180) -> list[str]:
+        """超过 N 天没被重新确认过的 active 事实（只报 key，不改状态）。"""
+        if not session_id or backend() == "files":
+            return []
+        rows = db.connect().execute(
+            "SELECT key, created_at FROM profile_facts WHERE session_id=? AND status='active'",
+            (session_id,)).fetchall()
+        out = []
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        for r in rows:
+            try:
+                if datetime.fromisoformat(r["created_at"]) < cutoff:
+                    out.append(r["key"])
+            except ValueError:
+                continue
+        return out
 
     def list_runs(self) -> list[dict]:
         if backend() == "files":
