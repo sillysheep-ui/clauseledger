@@ -6,6 +6,9 @@ eval-smoke:
 eval-full:
 	uv run python -m tools.evalkit.run --suite full
 
+eval-judge:
+	$(PY) -m tools.eval_judge --gate
+
 eval-behavior:
 	uv run python -m tools.eval_behavior
 
