@@ -57,6 +57,19 @@ CREATE TABLE IF NOT EXISTS sessions (
   profile    TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+-- 会话事实：一行一个事实，改口 = 新行 + 旧行 superseded，历史不删。
+-- source: user（用户填/答）| inferred（模型抽取，不能单独支撑判定）| verified（用户确认过）
+CREATE TABLE IF NOT EXISTS profile_facts (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id    TEXT NOT NULL,
+  key           TEXT NOT NULL,
+  value         TEXT NOT NULL,
+  source        TEXT NOT NULL DEFAULT 'user',
+  status        TEXT NOT NULL DEFAULT 'active',
+  supersedes_id INTEGER,
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_facts_session ON profile_facts(session_id, key, status);
 """
 
 

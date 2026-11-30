@@ -145,6 +145,34 @@ create index on profile_facts (tenant_id, user_id, slot, created_at desc);
 - 不继承：上一轮的结论、证据、gate 状态——结论每次重算（避免把过期政策/旧判断当记忆）。
 - 不通：不同 `session_id` 之间完全隔离；换浏览器/清 localStorage 即新会话。
 
-**已知风险（未修）**：用户改口（"那硕士呢"）时，继承的是旧事实（博士），会答错。
-修法是把 `profile_facts` 做成 `supersedes` 链（见上文 T2 设计），并在入口做改口检测；
-当前只保证"记得住"，不保证"改得对"。
+**已升级为事实行（`profile_facts`）**：一个 key 一行，改口新增一行、旧行标
+`status='superseded'` 并记 `supersedes_id`，历史不覆盖。`source` 三档：
+`user`（用户填/答）、`inferred`（模型抽取，**不能单独支撑 satisfied**）、
+`verified`（用户确认）。`get_profile()` 只返回 active 事实；`fact_rows()` 给审计看全部。
+
+## 对照 Anthropic《The components of agent memory》
+
+文章把 agent 记忆分成四层，外加一个离线巩固过程 **dreaming**。逐层对照：
+
+| 文章 | 我们的对应 | 状态 |
+|---|---|---|
+| transcripts（可搜索事件日志） | `runs` + `run_events` + `traces.jsonl` | 已有，且每步落库 |
+| memory notes（模型判断显著、写下的笔记） | `profile_facts` | 已有（v2：带来源与改口链） |
+| representations（wiki 等结构） | 语料索引 `clauses` + 规则 YAML | **不做模型写的 wiki** |
+| injected context（每次会话预加载） | prompt 里的 active 事实 + 未决问题 | 已有，<1 KB |
+| dreaming（离线巩固） | 未做（计划：只产候选，不直接改 active） | 待做 |
+
+**抄了三条**：
+1. 注入层保持小（文章里 Claude Code 只加载 `MEMORY.md` 前 200 行/25 KB 当索引）；
+2. 笔记要能拿 transcripts 对账（PokéCenter 错笔记的例子）→ 我们的 `inferred` 不能支撑判定；
+3. 显著性交给模型、护栏放在代码（文章实测"固定规则只记失败"让 Opus 5 的记忆收益 −0.234）。
+
+**没抄两条**：
+1. **不做 wiki 表示层**：文章自己给了反例（某任务 wiki 203 KB，比 115 KB 原文还大 1.77×）。
+   我们的"表示"是官方条款本身（页码 + sha256），模型再写一层摘要等于在证据链上插不可核验转述。
+2. **不让 dreaming 自动改事实**：事实改错会直接改判定结论，dreaming 只允许写候选表，
+   由人确认后才进 `active`。
+
+**dreaming 的最小形态（未实现）**：夜间扫当天 `run_events` → 产出两类候选
+（"用户改口"、"反复缺失的槽位"）→ 写 `memory_candidates` → 次日首轮提示用户确认；
+不碰 `active`，不做自动合并。

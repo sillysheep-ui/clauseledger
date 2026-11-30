@@ -92,22 +92,53 @@ class Store:
 
 
     # ---- 会话记忆：只存"用户说过的事实"，不存结论 ---
+    # 存储形态是"事实行"而不是一个 JSON blob：改口会新增一行并把旧行标 superseded，
+    # 这样"我上周说的是硕士、这周改成博士"在审计里是两条记录，不会被覆盖掉。
     def get_profile(self, session_id: str | None) -> dict:
+        """当前生效的事实（每个 key 取最新一条 active）。"""
         if not session_id or backend() == "files":
             return {}
-        row = db.connect().execute(
-            "SELECT profile FROM sessions WHERE session_id=?", (session_id,)).fetchone()
-        return json.loads(row["profile"]) if row else {}
+        rows = db.connect().execute(
+            "SELECT key,value FROM profile_facts WHERE session_id=? AND status='active' "
+            "ORDER BY id", (session_id,)).fetchall()
+        return {r["key"]: json.loads(r["value"]) for r in rows}
 
-    def put_profile(self, session_id: str | None, profile: dict) -> None:
+    def fact_rows(self, session_id: str | None) -> list[dict]:
+        """全部事实行（含被取代的），给审计/调试用。"""
+        if not session_id or backend() == "files":
+            return []
+        rows = db.connect().execute(
+            "SELECT id,key,value,source,status,supersedes_id,created_at FROM profile_facts "
+            "WHERE session_id=? ORDER BY id", (session_id,)).fetchall()
+        return [dict(id=r["id"], key=r["key"], value=json.loads(r["value"]),
+                     source=r["source"], status=r["status"],
+                     supersedes_id=r["supersedes_id"], created_at=r["created_at"]) for r in rows]
+
+    def put_profile(self, session_id: str | None, profile: dict,
+                    source: str = "user") -> list[str]:
+        """写入事实；只有值真的变了才新增行。返回变化的 key（给事件用）。"""
         if not session_id or not profile or backend() == "files":
-            return
+            return []
+        changed: list[str] = []
         with db.tx() as conn:
-            conn.execute(
-                "INSERT INTO sessions(session_id, profile, updated_at) VALUES(?,?,?) "
-                "ON CONFLICT(session_id) DO UPDATE SET profile=excluded.profile, "
-                "updated_at=excluded.updated_at",
-                (session_id, json.dumps(profile, ensure_ascii=False), now()))
+            for key, val in profile.items():
+                if key.startswith("_"):
+                    continue
+                cur = conn.execute(
+                    "SELECT id,value FROM profile_facts WHERE session_id=? AND key=? "
+                    "AND status='active' ORDER BY id DESC LIMIT 1", (session_id, key)).fetchone()
+                payload = json.dumps(val, ensure_ascii=False)
+                if cur and cur["value"] == payload:
+                    continue
+                conn.execute(
+                    "UPDATE profile_facts SET status='superseded' "
+                    "WHERE session_id=? AND key=? AND status='active'", (session_id, key))
+                conn.execute(
+                    "INSERT INTO profile_facts(session_id,key,value,source,status,supersedes_id,"
+                    "created_at) VALUES(?,?,?,?,'active',?,?)",
+                    (session_id, key, payload, source, cur["id"] if cur else None, now()))
+                changed.append(key)
+        return changed
 
     def list_runs(self) -> list[dict]:
         if backend() == "files":
