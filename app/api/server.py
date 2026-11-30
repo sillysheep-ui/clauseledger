@@ -72,6 +72,17 @@ def resume(run_id: str, body: Decision) -> dict:
     return state.snapshot()
 
 
+@app.post("/api/runs/{run_id}/plan")
+def save_plan(run_id: str) -> dict:
+    if not store.exists(run_id):
+        raise HTTPException(404, "run not found")
+    try:
+        state = engine.save_plan(run_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    return state.snapshot()
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     """单页界面：提问 → 卡片 → 审批 → 审计时间线。"""

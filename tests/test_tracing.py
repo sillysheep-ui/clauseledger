@@ -33,9 +33,11 @@ def test_resume_keeps_the_same_trace(env):
                "employer_key_field": True, "honor_national": True}
     eng = Engine(Store())
     s = eng.run("硕士毕业落户能加多少分", PROFILE)
-    assert s.gate and s.gate["kind"] == "action"
+    assert s.status == "done" and not s.action      # 默认不写清单
     before = {r["trace_id"] for r in _spans(env)}
 
+    s = eng.save_plan(s.run_id)                     # 用户点"保存"
+    assert s.gate and s.gate["kind"] == "action"
     eng.resume(s.run_id, {"action": "approve", "by": "t"})
     after = {r["trace_id"] for r in _spans(env)}
     assert after == before == {s.trace_id}          # 恢复没有开新树

@@ -63,7 +63,7 @@ bash ops/demo_recovery.sh          # 约 40 秒，两个中断点
 ```
 
 - A：停在"等人批准"时 `kill -9`，重启后原 run 继续，`applied=3 reused=0`，再批一次 409；
-- B：待办**已经写进库**、`step_finished` 还没落盘时硬退出，恢复后 `applied=0 reused=3` ——
+- B：办理清单**已经写进库**、`step_finished` 还没落盘时硬退出，恢复后 `applied=0 reused=3` ——
   重跑了一遍，一条没多。
 
 语义写在 `docs/RECOVERY.md`：at-least-once 重入 × 按条幂等 = **可观察的恰好一次**；
@@ -160,7 +160,7 @@ python -m uvicorn app.api.server:app --port 8010   # http://127.0.0.1:8010/
                                                                              审计 → 评测
 ```
 
-三个中断点全部落库：`clarify`（缺字段）、`gate_judgement`（判定要人确认）、`gate_action`（要写待办）。杀进程重启后从最近的 checkpoint 继续——**被中断的那个节点会整体重跑**，所以节点内所有副作用都幂等。
+三个中断点全部落库：`clarify`（缺字段）、`gate_judgement`（判定要人确认）、`gate_action`（要写办理清单）。杀进程重启后从最近的 checkpoint 继续——**被中断的那个节点会整体重跑**，所以节点内所有副作用都幂等。
 
 四态判定：`satisfied` / `unsatisfied` / `unknown` / `not_applicable`。
 "不符合"和"不适用"必须分开——把两者混成一个 `no`，是最容易在面试里被问穿的地方。
@@ -181,7 +181,7 @@ python -m uvicorn app.api.server:app --port 8010   # http://127.0.0.1:8010/
 | S8 编排 | 十一步状态机 / 两处 `interrupt` / 按条幂等 / 三张卡 / CLI + 四端点 | **无界面** |
 
 **现在打开仓库，代码已经能跑一条完整链路**：`python -m tools.run "硕士毕业落户能加多少分" --profile your.json`
-——会停在 `gate_action` 等你批，批准后写 3 条待办，再跑一次 `applied=0, reused=3`。
+——会停在 `gate_action` 等你批，批准后写 3 条办理清单，再跑一次 `applied=0, reused=3`。
 
 还没有的：网页界面、第二个判定器、人工复核过的引用样本。
 

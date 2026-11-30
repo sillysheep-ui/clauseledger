@@ -149,3 +149,9 @@ details.dev .timeline li { font-size:12px; }
 .runs li:last-child { border-bottom:0; }
 .runs li:hover .rq { color:#111827; text-decoration:underline; }
 .rq { color:#4b5563; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.save-plan { margin:10px 0 0; background:#111827; color:#fff; border:0; border-radius:9px;
+  padding:9px 16px; font-size:13px; cursor:pointer; }
+.save-plan:hover { background:#1f2937; }
+.save-plan:disabled { opacity:.6; cursor:default; }
+.saved { margin:10px 0 0; font-size:12px; color:#4b5563; }

@@ -169,11 +169,11 @@ function renderCard(c) {
 function renderGate(g, runId, state, sel = "#gate") {
   if (!g && state && state.status === "running") {
     // 进程被 kill 掉后重新打开：库里留着 status=running / step=中断点
-    $(sel).innerHTML = `
+    box.innerHTML = `
       <div class="gate recover">
         <h2>上次进程中断</h2>
         <div class="q">这个 run 停在 <b>${esc(state.step)}</b> 步。状态在库里，
-          会从这一步重入；已完成的步骤不会重跑，写过的待办按条幂等。</div>
+          会从这一步重入；已完成的步骤不会重跑，写过的清单按条幂等。</div>
         <div class="acts">
           <button class="ok" data-act="recover">继续这个 run</button>
         </div>
@@ -181,19 +181,21 @@ function renderGate(g, runId, state, sel = "#gate") {
     bindGate($(sel), runId);
     return;
   }
-  if (!g) { $(sel).innerHTML = ""; return; }
+  const box = $(sel);
+  if (!box) return;                       // 没有门控时聊天里根本没有这个容器
+  if (!g) { box.innerHTML = ""; return; }
   const isAction = g.kind === "action";
   const q = isAction
-    ? `这次会写 ${(g.payload && g.payload.action && g.payload.action.items || []).length} 条待办，每条都能回溯到上面的条款。`
+    ? `这次会写 ${(g.payload && g.payload.action && g.payload.action.items || []).length} 条办理清单，每条都能回溯到上面的条款。`
     : "这一步要你决定：按「未知」出结论，还是先补材料？";
   const items = (g.payload && g.payload.action && g.payload.action.items) || [];
   const list = items.length
     ? `<ul class="plain">${items.map((i) => `<li>${esc(i.text)}
         <span class="tag">${esc(i.doc_no)}</span></li>`).join("")}</ul>`
     : "";
-  $(sel).innerHTML = `
+  box.innerHTML = `
     <div class="gate">
-      <h2>${isAction ? "要我把这些写进待办吗？" : "要按「未知」出结论吗？"}</h2>
+      <h2>${isAction ? "要我把这些存进办理清单吗？" : "要按「未知」出结论吗？"}</h2>
       <div class="q">${q}</div>
       ${list}
       <div class="acts">
@@ -234,10 +236,18 @@ function renderChat(state) {
   const n = card ? ((card.evidence || []).length) : 0;
   const askHtml = ask.length ? `<div class="ask"><div class="ask-h">需要你确认</div>
       ${ask.map((a) => `<span class="tag">${esc(a)}</span>`).join("")}</div>` : "";
+  const j = state.judgement || {};
+  const actionable = ["satisfied", "direct"].includes(j.verdict) && !j.rejected;
+  const saved = state.action && state.action.result;
+  const saveHtml = saved
+    ? `<div class="saved">已存 ${saved.applied + saved.reused} 条办理清单，点上面「最近问过」可回看。</div>`
+    : (state.status === "done" && actionable
+      ? `<button class="save-plan" id="save-plan">保存为办理清单</button>` : "");
   return `<div class="chat">
     ${q ? `<div class="msg user"><div class="bubble">${esc(q)}</div></div>` : ""}
     ${rep ? `<div class="msg bot"><div class="bubble">${esc(rep.text)}${askHtml}</div></div>` : ""}
     ${card ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderCard(card)}</details>` : ""}
+    ${saveHtml}
     ${state.gate || (state.status === "running") ? `<div id="chat-gate"></div>` : ""}
   </div>`;
 }
@@ -247,7 +257,18 @@ function render(state) {
   $("#result").innerHTML = renderChat(state);
   wireMore($("#result"));
   renderGate(state.gate, state.run_id, state, "#chat-gate");
-  $("#gate").innerHTML = "";
+  const sp = $("#save-plan");
+  if (sp) {
+    sp.onclick = async () => {
+      sp.disabled = true;
+      try {
+        const next = await api(`/api/runs/${state.run_id}/plan`, {});
+        render(next); loadRuns();
+      } catch (e) { sp.disabled = false; alert(String(e.message || e)); }
+    };
+  }
+  const legacyGate = $("#gate");
+  if (legacyGate) legacyGate.innerHTML = "";
   $("#coverage").textContent = coverageLine(state);
   if (state.run_id) {
     const rm = $("#runmeta");

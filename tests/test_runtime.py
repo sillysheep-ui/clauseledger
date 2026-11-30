@@ -61,23 +61,27 @@ def test_resume_confirm_unknown_finishes_without_action(eng):
 
 def test_satisfied_gates_action_then_approve_writes_once(eng):
     s = eng.run("硕士毕业落户能加多少分", PROFILE)
+    assert s.status == "done" and not s.action     # 先给答案，不写清单
+
+    s = eng.save_plan(s.run_id)                    # 用户点「保存为办理清单」
     assert s.status == "waiting" and s.gate["kind"] == "action"
     assert s.judgement["verdict"] in ("satisfied", "direct")
-    assert actions.count() == 0                   # 未批准前世界不变
+    assert actions.count() == 0                    # 未批准前世界不变
 
     s = eng.resume(s.run_id, {"action": "approve", "by": "tester"})
     assert s.status == "done"
     assert actions.count() == 3
     assert s.action["result"]["applied"] == 3
 
-    # 同一个键再执行一次：不产生第二条
-    again = actions.apply(s.run_id, "todo", {"items": s.action["items"]})
+    # 同一批再执行一次：不产生第二条
+    again = actions.apply(s.run_id, "plan", {"items": s.action["items"]})
     assert again["applied"] == 0 and again["reused"] == 3
     assert actions.count() == 3
 
 
 def test_deny_leaves_world_untouched(eng):
     s = eng.run("硕士毕业落户能加多少分", PROFILE)
+    s = eng.save_plan(s.run_id)
     s = eng.resume(s.run_id, {"action": "deny", "by": "tester"})
     assert s.status == "done"
     assert actions.count() == 0
@@ -92,7 +96,8 @@ def test_resume_does_not_repeat_finished_steps(eng):
     s = eng.resume(s.run_id, {"action": "confirm_unknown"})
     after = started(eng.store, s.run_id)
     # 恢复后只重入被中断的 gate_judgement，之前的步骤一次都不再出现
-    assert after == before + ["gate_judgement", "compose", "verify", "gate_action", "act", "finalize"]
+    # A+B 定位：没人点"保存为办理清单"就不进 act，gate_action 直接放行到 finalize
+    assert after == before + ["gate_judgement", "compose", "verify", "gate_action", "finalize"]
     assert len(s.done_steps) == len(set(s.done_steps))
     assert s.done_steps == [x for x in STEPS if x in s.done_steps]
 
@@ -115,7 +120,7 @@ def test_blocked_city_never_retrieves(eng):
     assert s.status in ("done", "waiting")
     assert started(eng.store, s.run_id) == ["normalize", "coverage", "retrieve", "judge",
                                             "gate_judgement", "compose", "verify",
-                                            "gate_action", "act", "finalize"]
+                                            "gate_action", "finalize"]
     assert s.hits == []
     assert s.answer["kind"] == "not_covered"      # 检索层自己的城市闸拒绝，且 n_queries=0
     assert (s.answer.get("searched") or {}).get("n_queries") == 0
@@ -141,3 +146,28 @@ def test_resume_from_a_fresh_process(tmp_path, monkeypatch):
     assert s2.status == "done"
     assert s2.run_id == s.run_id
     assert b.store.events(s.run_id) == a.store.events(s.run_id)
+
+
+def test_plan_is_user_initiated(eng):
+    """A+B：回答是主体，清单要用户点了才写。"""
+    s = eng.run("博士毕业落户能加多少分", {"degree": "phd"})
+    assert s.status == "done"
+    assert not s.action, "没人点保存，就不该有任何副作用"
+
+    s = eng.save_plan(s.run_id)
+    assert s.status == "waiting" and s.gate["kind"] == "action"
+    assert len(s.gate["payload"]["action"]["items"]) == 3
+
+    s = eng.resume(s.run_id, {"action": "approve"})
+    assert s.status == "done"
+    assert s.action["result"]["applied"] == 3
+    # 同一批再写一次：一条都不新增
+    res = actions.apply(s.run_id, "plan", {"items": s.action["items"]})
+    assert res["applied"] == 0 and res["reused"] == 3
+
+
+def test_plan_refused_when_verdict_is_not_actionable(eng):
+    s = eng.run("北京落户需要几年社保")
+    assert s.answer["kind"] == "not_covered"
+    with pytest.raises(ValueError):
+        eng.save_plan(s.run_id)

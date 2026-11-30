@@ -223,14 +223,20 @@ def verify(state, decision):
 
 
 def gate_action(state, decision):
-    """有副作用才停。没有待办就不停——门控不是流程装饰。"""
+    """用户主动点了「保存为办理清单」才走到这里。
+
+    A+B 定位：回答是主体，清单是用户要的附加动作。没人点，就不写库、不停门。
+    """
     j = state.judgement or {}
+    if not state.want_plan:
+        state.action = None
+        return "finalize"
     if j.get("verdict") not in ("satisfied", "direct") or j.get("rejected"):
         state.action = None
-        return
+        return "finalize"
     items = [{"text": f"核对《{h['title']}》相关条款", "doc_no": h["doc_no"]}
              for h in state.hits[:3]]
-    state.action = {"kind": "todo", "items": items}
+    state.action = {"kind": "plan", "items": items}
     act = decide(decision)
     if act == "approve":
         state.action["approved_by"] = (decision or {}).get("by", "")
@@ -239,7 +245,7 @@ def gate_action(state, decision):
         state.action["denied"] = True
         return
     raise PendingGate("action", {"action": state.action},
-                      f"将写入 {len(items)} 条待办，需要批准")
+                      f"将写入 {len(items)} 条办理清单，需要批准")
 
 
 def act(state, decision):

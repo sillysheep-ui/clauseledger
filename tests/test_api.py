@@ -62,6 +62,8 @@ def test_gate_shows_items_before_approval(client):
     """审批前必须能看见"将要写入什么"，否则是盲批。"""
     r = client.post("/api/runs", json={"question": "博士毕业落户能加多少分",
                                        "profile": {"degree": "phd"}}).json()
+    assert r["status"] == "done" and not r.get("action")   # 默认不写清单
+    r = client.post(f"/api/runs/{r['run_id']}/plan").json()   # 用户点了"保存"
     assert r["gate"]["kind"] == "action"
     items = r["gate"]["payload"]["action"]["items"]
     assert items and all(i["doc_no"] and i["text"] for i in items)

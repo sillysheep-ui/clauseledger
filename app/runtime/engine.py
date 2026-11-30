@@ -41,6 +41,26 @@ class Engine:
                            "facts_changed": changed})
         return state
 
+    def save_plan(self, run_id: str) -> RunState:
+        """用户点「保存为办理清单」：把已完成的 run 重新推进到写清单那一步。
+
+        只在判定可执行时允许；已经是 waiting 的直接返回（幂等）。
+        """
+        st = self.store.load(run_id)
+        if st.status == "waiting":
+            return st
+        j = st.judgement or {}
+        if j.get("verdict") not in ("satisfied", "direct") or j.get("rejected"):
+            raise ValueError("这个判定没有可执行的办理清单")
+        if st.status != "done":
+            raise ValueError(f"{run_id} 还没有结论，不能保存清单")
+        st.want_plan = True
+        st.status = "running"
+        st.step = "gate_action"
+        self.store.save(st)
+        self.store.event(st, "gate_action", "plan_requested", {"by": "user"})
+        return self.advance(st)
+
     # ---- 推进 ----
     def advance(self, state: RunState, decision: dict | None = None) -> RunState:
         import time
@@ -101,6 +121,9 @@ class Engine:
         """一路跑到结束；`approvals` 按门槛类型预先给决定，用于批处理/测试。"""
         approvals = approvals or {}
         state = self.start(question, profile)
+        # 测试/批处理里预先给"批准写清单"，等价于用户先点了「保存为办理清单」
+        if "action" in approvals:
+            state.want_plan = True
         state = self.advance(state)
         guard = 0
         while state.status == "waiting" and guard < 10:

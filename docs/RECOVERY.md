@@ -37,10 +37,10 @@ HTTP 409  {"detail":"run_... 已完成，不能重复执行"}
 ```
 
 ```
-# B：act 已写完待办、step_finished 未落盘时硬退出
+# B：act 已写完办理清单、step_finished 未落盘时硬退出
 status=running step=act gate=None
 status=done applied=0 reused=3 keys=3
-这个 run 的待办条数 = 3
+这个 run 的办理清单条数 = 3
   #21 act step_started
   #22 act run_recovered        ← 恢复留下的痕迹
   #23 act step_started
@@ -67,7 +67,7 @@ B 把状态改回 `running/step=act` 再恢复，断言 `applied=0, reused=3, ac
 
 ## 边界（必须说清楚）
 
-- **外部系统可能已经执行**。我们重入 `act` 时，调用的是本地待办表；如果换成真的
+- **外部系统可能已经执行**。我们重入 `act` 时，调用的是本地办理清单表；如果换成真的
   对外 API，幂等要靠对方的幂等键，或者两阶段（先写意图、再对账）。
   `docs/FOUNDATION.md` 的结论是"承诺可观察的恰好一次，不承诺物理恰好一次"。
 - **失败不自动重试**。`step_failed` 会落盘并把 run 标成 failed，需要人看——

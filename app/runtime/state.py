@@ -44,6 +44,7 @@ class RunState:
     coverage: dict | None = None
     hits: list[dict] = field(default_factory=list)
     judgement: dict | None = None
+    want_plan: bool = False        # 用户点了「保存为办理清单」才为 True
     answer: dict | None = None
     gate: dict | None = None
     action: dict | None = None
