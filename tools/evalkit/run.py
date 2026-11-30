@@ -34,7 +34,11 @@ def _corpus_hash() -> str:
 
 
 def _cfg() -> str:
-    return "v2-rr" + os.environ.get("CLAUSELEDGER_RERANK", "1") + "-" + _corpus_hash()
+    """缓存键必须含"所有会改变结果的开关"，否则 A/B 两边会读到同一份缓存。"""
+    flags = (f"rr{os.environ.get('CLAUSELEDGER_RERANK', '1')}"
+             f"-gr{os.environ.get('CLAUSELEDGER_GRADE', '1')}"
+             f"-pl{os.environ.get('CLAUSELEDGER_PLAN', '1')}")
+    return f"v3-{flags}-{_corpus_hash()}"
 
 
 def _load_cache(path: Path) -> dict:

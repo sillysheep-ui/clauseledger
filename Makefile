@@ -18,5 +18,8 @@ eval-memory:
 eval-citation:
 	uv run python -m tools.eval_citation --sample 50
 
+eval-diff:
+	@echo "用法: python -m tools.eval_diff --a A.json --b B.json [--metric aec|rank5|rank10|answered]"
+
 eval-gate:
 	uv run python -m tools.eval_gate
