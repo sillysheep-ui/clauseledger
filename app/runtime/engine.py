@@ -30,7 +30,7 @@ class Engine:
         # 会话记忆：这一轮给了画像就写成新事实（改口会保留旧行），没给就沿用。
         # 只继承"用户说过的事实"，不继承上一轮的结论/证据（结论必须重算）。
         changed = self.store.put_profile(session_id, given, source="user")
-        profile = self.store.get_profile(session_id)
+        profile = self.store.get_profile(session_id) or dict(given)
         state = RunState(run_id=self.store.new_id() if hasattr(self.store, "new_id") else _id(),
                          question=question, profile=profile,
                          trace_id=tracing.new_trace_id())
