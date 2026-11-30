@@ -24,11 +24,22 @@ class Engine:
         self.store = store or Store()
 
     # ---- 创建 ----
-    def start(self, question: str, profile: dict | None = None) -> RunState:
+    def start(self, question: str, profile: dict | None = None,
+              session_id: str | None = None) -> RunState:
+        given = dict(profile or {})
+        if not given:
+            # 会话记忆：这一轮没给画像，就沿用同一会话上一次说过的事实。
+            # 只继承"用户说过的事实"，不继承上一轮的结论/证据（结论必须重算）。
+            profile = self.store.get_profile(session_id)
+        else:
+            profile = given
         state = RunState(run_id=self.store.new_id() if hasattr(self.store, "new_id") else _id(),
-                         question=question, profile=profile or {},
+                         question=question, profile=profile,
                          trace_id=tracing.new_trace_id())
-        self.store.commit(state, "run", "run_created", {"question": question})
+        self.store.put_profile(session_id, profile)
+        self.store.commit(state, "run", "run_created",
+                          {"question": question, "session_id": session_id,
+                           "profile_inherited": (not given) and bool(profile)})
         return state
 
     # ---- 推进 ----

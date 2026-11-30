@@ -133,3 +133,18 @@ create index on profile_facts (tenant_id, user_id, slot, created_at desc);
 | M1 | T0 checkpoint + T1 消息 + 单轮跑通 |
 | M3 | T2 事实槽 + supersede + 改口用例 |
 | M5 | 过期重算 + 删除/审计分离 + RLS 策略 |
+
+## 已实现：会话事实（sessions 表）
+
+第一版只做"用户说过的事实"，不做结论记忆：
+
+- 表：`sessions(session_id, profile, updated_at)`，与 `runs` / `events` / `actions` 同库。
+- 写入：每次 `POST /api/runs` 带 `session_id` 与 `profile`，**只有 profile 非空才覆盖**。
+- 继承：`profile` 为空时，按 `session_id` 取上次的画像；`run_created` 事件里记
+  `{"session_id": ..., "profile_inherited": true}`，可审计。
+- 不继承：上一轮的结论、证据、gate 状态——结论每次重算（避免把过期政策/旧判断当记忆）。
+- 不通：不同 `session_id` 之间完全隔离；换浏览器/清 localStorage 即新会话。
+
+**已知风险（未修）**：用户改口（"那硕士呢"）时，继承的是旧事实（博士），会答错。
+修法是把 `profile_facts` 做成 `supersedes` 链（见上文 T2 设计），并在入口做改口检测；
+当前只保证"记得住"，不保证"改得对"。

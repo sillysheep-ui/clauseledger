@@ -31,14 +31,8 @@
       </div>
       <details class="profile">
         <summary>补充你的情况（可选，用于判定）</summary>
-        <textarea id="profile" rows="6" spellcheck="false">{
-  "degree": "master",
-  "school_tier": 1,
-  "gpa_rank": "a",
-  "foreign": "cet6_or_tem8",
-  "computer": "grad"
-}</textarea>
-        <div class="muted" style="margin-top:6px">只有"落户"有判定器；其余事项会出标准卡。</div>
+        <textarea id="profile" rows="6" spellcheck="false" placeholder='例：{"degree": "master", "school_tier": 1, "gpa_rank": "a", "foreign": "cet6_or_tem8", "computer": "grad"}'>{}</textarea>
+        <div class="muted" style="margin-top:6px">留空就沿用你在这个会话里上次给的情况；只有"落户"有判定器。</div>
       </details>
       <button class="go" type="submit">出具判定</button>
     </form>

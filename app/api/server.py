@@ -31,6 +31,7 @@ engine = Engine(store)
 class NewRun(BaseModel):
     question: str
     profile: dict = {}
+    session_id: str | None = None
 
 
 class Decision(BaseModel):
@@ -40,7 +41,7 @@ class Decision(BaseModel):
 
 @app.post("/api/runs")
 def create_run(body: NewRun) -> dict:
-    state = engine.start(body.question, body.profile)
+    state = engine.start(body.question, body.profile, body.session_id)
     state = engine.advance(state)
     return state.snapshot()
 

@@ -90,6 +90,25 @@ class Store:
         return [dict(seq=r["seq"], run_id=r["run_id"], at=r["at"], step=r["step"],
                      kind=r["kind"], payload=json.loads(r["payload"])) for r in rows]
 
+
+    # ---- 会话记忆：只存"用户说过的事实"，不存结论 ---
+    def get_profile(self, session_id: str | None) -> dict:
+        if not session_id or backend() == "files":
+            return {}
+        row = db.connect().execute(
+            "SELECT profile FROM sessions WHERE session_id=?", (session_id,)).fetchone()
+        return json.loads(row["profile"]) if row else {}
+
+    def put_profile(self, session_id: str | None, profile: dict) -> None:
+        if not session_id or not profile or backend() == "files":
+            return
+        with db.tx() as conn:
+            conn.execute(
+                "INSERT INTO sessions(session_id, profile, updated_at) VALUES(?,?,?) "
+                "ON CONFLICT(session_id) DO UPDATE SET profile=excluded.profile, "
+                "updated_at=excluded.updated_at",
+                (session_id, json.dumps(profile, ensure_ascii=False), now()))
+
     def list_runs(self) -> list[dict]:
         if backend() == "files":
             if not self.root.exists():

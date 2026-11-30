@@ -52,6 +52,11 @@ CREATE TABLE IF NOT EXISTS actions (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_actions_run ON actions(run_id, kind);
+CREATE TABLE IF NOT EXISTS sessions (
+  session_id TEXT PRIMARY KEY,
+  profile    TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 """
 
 

@@ -1,6 +1,11 @@
 /* 界面只做三件事：提问、渲染卡片、提交审批。所有判断都在服务端。 */
 const $ = (s) => document.querySelector(s);
 let current = null;
+const SID = (() => {
+  let v = localStorage.getItem("cl_sid");
+  if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())); localStorage.setItem("cl_sid", v); }
+  return v;
+})();
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -273,7 +278,7 @@ $("#ask").addEventListener("submit", async (ev) => {
   try {
     let profile = {};
     try { profile = JSON.parse($("#profile").value || "{}"); } catch { profile = {}; }
-    const s = await api("/api/runs", { question: q, profile });
+    const s = await api("/api/runs", { question: q, profile, session_id: SID });
     render(s);
     const full = await api(`/api/runs/${s.run_id}?events=1`);
     renderTimeline(full.events);
