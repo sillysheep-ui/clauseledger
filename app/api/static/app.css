@@ -131,3 +131,12 @@ blockquote.clamp.open{display:block;-webkit-line-clamp:unset;cursor:zoom-out}
 details.evidence { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:10px 14px; }
 details.evidence > summary { cursor:pointer; color:#374151; font-size:13px; }
 details.evidence[open] > summary { margin-bottom:10px; }
+
+.stack { max-width: 900px; margin: 0 auto; padding: 0 20px 40px; display:flex; flex-direction:column; gap:16px; }
+details.dev { max-width: 900px; margin: 0 auto 40px; padding: 0 20px; color:#6b7280; }
+details.dev > summary { cursor:pointer; font-size:13px; padding:8px 0; }
+details.dev .panel { margin-top:10px; }
+details.dev .timeline li { font-size:12px; }
+@media (min-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+
+.runmeta { font-size:12px; color:#9ca3af; margin-top:6px; }

@@ -233,7 +233,7 @@ function renderChat(state) {
     ${q ? `<div class="msg user"><div class="bubble">${esc(q)}</div></div>` : ""}
     ${rep ? `<div class="msg bot"><div class="bubble">${esc(rep.text)}${askHtml}</div></div>` : ""}
     ${card ? `<details class="evidence"><summary>查看依据（${n} 条）</summary>${renderCard(card)}</details>` : ""}
-    ${state.gate || (state.status === "running") ? `<div class="msg bot"><div class="bubble" id="chat-gate"></div></div>` : ""}
+    ${state.gate || (state.status === "running") ? `<div id="chat-gate"></div>` : ""}
   </div>`;
 }
 
@@ -245,7 +245,8 @@ function render(state) {
   $("#gate").innerHTML = "";
   $("#coverage").textContent = coverageLine(state);
   if (state.run_id) {
-    $("#runmeta").textContent = `run ${state.run_id.slice(0, 8)} · ${state.status} · ${state.step}`;
+    const rm = $("#runmeta");
+    if (rm) rm.textContent = `run ${state.run_id.slice(0, 8)} · ${state.status} · ${state.step}`;
   }
 }
 

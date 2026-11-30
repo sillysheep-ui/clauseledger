@@ -16,7 +16,7 @@
   <div id="coverage" class="coverage">覆盖范围加载中…</div>
 </header>
 
-<main class="grid">
+<main class="stack">
   <section class="col-left">
     <form id="ask" class="ask" autocomplete="off">
       <label for="q">你要办什么事</label>
@@ -45,22 +45,24 @@
     <div id="result" class="result"></div>
   </section>
 
-  <aside class="col-right">
-    <div id="gate"></div>
-    <section class="panel">
-      <h2>审计时间线 <span class="hint">每一步都落库，可回放</span></h2>
-      <ol id="timeline" class="timeline"><li class="muted">还没有运行</li></ol>
-    </section>
-    <section class="panel">
-      <h2>最近的运行</h2>
-      <ul id="runs" class="runs"><li class="muted">—</li></ul>
-    </section>
-  </aside>
 </main>
 
+<details class="dev" id="dev">
+  <summary>运行详情 <span class="hint">开发/审计用：事件流、历史运行</span></summary>
+  <div id="gate"></div>
+  <section class="panel">
+    <h2>事件流 <span class="hint">每一步都落库，可回放</span></h2>
+    <ol id="timeline" class="timeline"><li class="muted">还没有运行</li></ol>
+  </section>
+  <div class="runmeta" id="runmeta">—</div>
+  <section class="panel">
+    <h2>最近的运行</h2>
+    <ul id="runs" class="runs"><li class="muted">—</li></ul>
+  </section>
+</details>
+
 <footer class="foot">
-  <span id="runmeta">—</span>
-  <span class="rule">卡里每一句都要么是条款逐字片段（带页码），要么标注为推断/待确认。</span>
+  <span class="rule">回复里的数字来自规则表；判定依据在「查看依据」里，逐条可核到条款与页码。</span>
 </footer>
 <script src="/static/app.js"></script>
 </body>
