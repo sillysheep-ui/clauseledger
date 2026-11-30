@@ -13,6 +13,8 @@ os.environ.setdefault("CLAUSELEDGER_CONF", "0")
 
 # 重排默认开启（产品默认），但单测不该加载 400 MB cross-encoder
 os.environ.setdefault("CLAUSELEDGER_RERANK", "0")
+# 语义判据会真的调模型：单测默认关，需要它的用例自己 monkeypatch 打开。
+os.environ.setdefault("CLAUSELEDGER_GRADE", "0")
 
 import tempfile
 from pathlib import Path

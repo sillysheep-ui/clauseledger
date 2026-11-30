@@ -55,6 +55,8 @@ def _pool(query: str = "失业金能领多久") -> SimpleNamespace:
 
 @pytest.fixture()
 def stub_search(monkeypatch):
+    monkeypatch.setenv("CLAUSELEDGER_GRADE", "1")      # conftest 默认关，这里显式打开
+    monkeypatch.setattr(G, "api_key", lambda: "test-key")
     monkeypatch.setattr(S, "_attach_related", lambda q, hits, clauses: hits)
     monkeypatch.setattr(S, "_collapse", lambda out: out)
     monkeypatch.setattr(S, "_prefer_effective", lambda hits, as_of: hits)
