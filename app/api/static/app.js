@@ -258,9 +258,11 @@ function render(state) {
 async function loadRuns() {
   try {
     const runs = await api("/api/runs");
-    $("#runs").innerHTML = (runs || []).slice(0, 8).map((r) => `
-      <li data-id="${esc(r.run_id)}">${esc((r.question || "").slice(0, 34))}
-        <span class="tag">${esc(r.status)}</span></li>`).join("") || `<li class="muted">—</li>`;
+    const label = { waiting: "等待你确认", running: "进行中", done: "已完成", failed: "出错了" };
+    $("#runs").innerHTML = (runs || []).slice(0, 5).map((r) => `
+      <li data-id="${esc(r.run_id)}"><span class="rq">${esc((r.question || "").slice(0, 40))}</span>
+        <span class="tag ${r.status === "waiting" ? "warn" : ""}">${esc(label[r.status] || r.status)}</span></li>`).join("")
+      || `<li class="muted">还没有问过</li>`;
     $("#runs").querySelectorAll("li[data-id]").forEach((li) => {
       li.onclick = async () => {
         const s = await api(`/api/runs/${li.dataset.id}?events=1`);

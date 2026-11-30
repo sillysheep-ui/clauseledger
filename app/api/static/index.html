@@ -37,22 +37,22 @@
       <button class="go" type="submit">出具判定</button>
     </form>
     <div id="result" class="result"></div>
+    <section class="recent">
+      <h2>最近问过 <span class="hint">点一条可以接着看</span></h2>
+      <ul id="runs" class="runs"><li class="muted">—</li></ul>
+    </section>
   </section>
 
 </main>
 
 <details class="dev" id="dev">
-  <summary>运行详情 <span class="hint">开发/审计用：事件流、历史运行</span></summary>
+  <summary>运行详情 <span class="hint">开发/审计用：事件流与 run 元信息</span></summary>
   <div id="gate"></div>
   <section class="panel">
     <h2>事件流 <span class="hint">每一步都落库，可回放</span></h2>
     <ol id="timeline" class="timeline"><li class="muted">还没有运行</li></ol>
   </section>
   <div class="runmeta" id="runmeta">—</div>
-  <section class="panel">
-    <h2>最近的运行</h2>
-    <ul id="runs" class="runs"><li class="muted">—</li></ul>
-  </section>
 </details>
 
 <footer class="foot">
