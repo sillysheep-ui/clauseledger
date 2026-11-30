@@ -154,7 +154,7 @@ groups:
       - id: honor.school
         label: "荣誉称号：学校级（每次 1 分，不超过 2 分）"
         page: 23
-        points: 2
+        points: 1
         when: {honor_school: true}
         note: "按上限 2 分计；实际每次 1 分"
       - id: competition.national_first

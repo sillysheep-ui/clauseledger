@@ -192,7 +192,7 @@
    "employer_pe_teacher": false
   },
   "expect": "satisfied",
-  "expect_known": 79
+  "expect_known": 78
  },
  {
   "id": "J10",
@@ -360,7 +360,7 @@
    "employer_pe_teacher": false
   },
   "expect": "unsatisfied",
-  "expect_known": 69
+  "expect_known": 68
  },
  {
   "id": "J16",
