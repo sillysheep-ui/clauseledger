@@ -128,6 +128,8 @@ class Answer:
     confidence: str = "high"
     # 置信度原值（0–1）。只用于评测与调参，不对外展示。
     conf_score: float | None = None
+    # 语义判据（grade.py）的原始判决：哪个候选 relevant、模型说缺什么。
+    grades: dict | None = None
 
     @property
     def refused(self) -> bool:
@@ -531,6 +533,26 @@ def decide(p: Pool, out: list[Hit], *, k: int, as_of: str,
         weak = (out[0].score < min_score_strong and margin < min_margin_strong) or \
                (_AGREE is False and out[0].score < 5.0)
     hits = _attach_related(p.query, _prefer_effective(_collapse(out), as_of)[:k], p.clauses)
+
+    # 语义判据（模型）：判"这条能不能支撑回答"，替代分数阈值。
+    # 模型不可用/解析失败 → jd=None → 退回下面的阈值判据。
+    try:
+        from app.retrieval import grade as _grade
+        jd = _grade.judge(p.query, hits) if _grade.enabled() else None
+    except Exception:  # noqa: BLE001
+        jd = None
+    if jd is not None:
+        if jd.decision == "refuse":
+            return Answer([], jd.reason or "没有能直接支撑回答的条款", "no_direct_clause",
+                          n_docs, len(out), searched=_searched(n_docs, len(p.qt)),
+                          gap=_gap(p.qt), as_of=as_of, confidence="low",
+                          grades=jd.to_dict())
+        hits = _grade.reorder(hits, jd.labels)[:k]
+        return Answer(hits, "", "ok", n_docs, len(out),
+                      searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
+                      as_of=as_of, confidence=("high" if jd.decision == "answer" else "medium"),
+                      conf_score=_ff, grades=jd.to_dict())
+
     if weak:
         return Answer(hits,
                       "没有找到直接对应的条款；以下文件与问题共享部分关键词，但可能不是你要的规定",
