@@ -90,6 +90,8 @@ def _env(run_dir: Path, trial: int = 0) -> dict:
     if trial:
         # 让每次 trial 绕开 LLM 缓存：否则三次重复读到同一份模型输出，pass^k 恒等于 1
         env["CLAUSELEDGER_EVAL_TRIAL"] = str(trial)
+    env.setdefault("LOKY_MAX_CPU_COUNT", "1")
+    env.setdefault("TOKENIZERS_PARALLELISM", "false")
     return env
 
 
@@ -116,12 +118,22 @@ def _run_once(suite: SU.Suite, run_dir: Path, tag: str, timeout: int, trial: int
     else:
         cmd = [sys.executable, "-m", suite.module, *suite.args]
     t0 = time.time()
-    try:
-        p = subprocess.run(cmd, cwd=ROOT, env=_env(run_dir, trial), capture_output=True, text=True,
-                           timeout=timeout)
-        rc, out_s, err_s = p.returncode, p.stdout, p.stderr
-    except subprocess.TimeoutExpired as e:
-        rc, out_s, err_s = 124, (e.stdout or b"").decode(errors="replace"), f"timeout>{timeout}s"
+    # 重排/embedding 模型反复加载时偶发 SIGSEGV（exit -11 / 139），单次重试即可恢复。
+    attempts, max_attempts = 0, 2
+    while True:
+        attempts += 1
+        try:
+            p = subprocess.run(cmd, cwd=ROOT, env=_env(run_dir, trial), capture_output=True,
+                               text=True, timeout=timeout)
+            rc, out_s, err_s = p.returncode, p.stdout, p.stderr
+        except subprocess.TimeoutExpired as e:
+            rc, out_s, err_s = 124, (e.stdout or b"").decode(errors="replace"), f"timeout>{timeout}s"
+        if rc in (-11, 139) and attempts < max_attempts:
+            err_s += f"\n[retry] exit={rc}，重试一次（{attempts}/{max_attempts}）"
+            continue
+        break
+    if attempts > 1:
+        err_s += f"\n[retried] 共尝试 {attempts} 次"
     secs = round(time.time() - t0, 1)
     (run_dir / "logs").mkdir(parents=True, exist_ok=True)
     (run_dir / "logs" / f"{tag}.log").write_text(f"$ {' '.join(cmd)}\n\n{out_s}\n{err_s}", "utf-8")
