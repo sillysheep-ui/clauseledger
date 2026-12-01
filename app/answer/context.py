@@ -326,8 +326,10 @@ def assemble_flat(hits, *, max_items: int | None = None, per_doc: int | None = N
     import os
 
     max_items = int(os.environ.get("CLAUSELEDGER_FLAT_ITEMS") or max_items or 30)
-    per_doc = int(os.environ.get("CLAUSELEDGER_FLAT_PER_DOC") or per_doc or 8)
-    max_chars = int(os.environ.get("CLAUSELEDGER_FLAT_CHARS") or max_chars or 6000)
+    # 0 = 不限：每份文件的上限是"多样性策略"，在"该问题答案集中在同一份文件"时会有害。
+    per_doc = int(os.environ.get("CLAUSELEDGER_FLAT_PER_DOC") or per_doc or 0)
+    # 预算只作高位安全阀（防止单次上下文过长），不是排序策略。
+    max_chars = int(os.environ.get("CLAUSELEDGER_FLAT_CHARS") or max_chars or 12000)
 
     out: list[Evidence] = []
     seen: set[str] = set()
@@ -335,7 +337,7 @@ def assemble_flat(hits, *, max_items: int | None = None, per_doc: int | None = N
     used = 0
     for h in hits:
         c = h.clause
-        if c.id in seen or per.get(c.doc_no, 0) >= per_doc:
+        if c.id in seen or (per_doc and per.get(c.doc_no, 0) >= per_doc):
             continue
         t = _trim(h.child or c.text)
         if out and used + len(t) > max_chars:
