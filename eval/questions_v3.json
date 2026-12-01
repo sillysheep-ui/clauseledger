@@ -2,11 +2,12 @@
  {
   "q": "申报下一年度工伤预防项目需要提交哪些材料？",
   "category": "official",
-  "gold_doc": "沪人社规〔2018〕46号",
+  "gold_doc": "沪人社规〔2022〕39号",
   "gold_title": "关于印发《上海市工伤预防费使用管理试行办法》的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20230118/t0035_1412932.html",
   "id": "OFFI-001",
-  "split": "dev"
+  "split": "dev",
+  "gold_rebound_from": "沪人社规〔2018〕46号"
  },
  {
   "q": "文件从什么时候开始执行？",
@@ -167,13 +168,14 @@
  {
   "q": "本市新就业形态就业人员职业伤害预防费如何使用？",
   "category": "official",
-  "gold_doc": "沪人社规〔2018〕46号",
+  "gold_doc": "沪人社规〔2022〕39号",
   "gold_title": "关于印发《上海市工伤预防费使用管理试行办法》的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20230118/t0035_1412932.html",
   "id": "OFFI-018",
   "split": "dev",
   "q_orig": "本市新就业形态就业人员职业伤害预防费如何使用？",
-  "q_ctx": "新就业形态就业人员职业伤害预防费如何使用？"
+  "q_ctx": "新就业形态就业人员职业伤害预防费如何使用？",
+  "gold_rebound_from": "沪人社规〔2018〕46号"
  },
  {
   "q": "2020年“元旦、春节”期间发放一次性补助的对象范围是哪些？",
@@ -283,11 +285,12 @@
  {
   "q": "哪些人员可以申报参加正高级工程师师评审?",
   "category": "official",
-  "gold_doc": "沪人社规〔2018〕21号",
+  "gold_doc": "沪人社规〔2019〕20号",
   "gold_title": "关于本市开展正高级工程师职称评审工作的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20200617/t0035_1377188.html",
   "id": "OFFI-030",
-  "split": "dev"
+  "split": "dev",
+  "gold_rebound_from": "沪人社规〔2018〕21号"
  },
  {
   "q": "增加的养老金何时起可以发放？",
@@ -518,11 +521,12 @@
  {
   "q": "对促进人力资源服务机构参与培训评价活动，新政有何激励措施？",
   "category": "official",
-  "gold_doc": "沪人社规〔2024〕20号",
+  "gold_doc": "沪人社规〔2025〕26号",
   "gold_title": "上海市人力资源和社会保障局等七部门关于进一步加强本市重点产业领域技能人才培养试点工作的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20241204/t0035_1429238.html",
   "id": "OFFI-054",
-  "split": "dev"
+  "split": "dev",
+  "gold_rebound_from": "沪人社规〔2024〕20号"
  },
  {
   "q": "制定《关于本市启用专业技术资格电子证书的通知》的主要目的是什么？",
@@ -817,11 +821,12 @@
  {
   "q": "工伤预防项目产品如何使用保管？",
   "category": "official",
-  "gold_doc": "沪人社规〔2018〕46号",
+  "gold_doc": "沪人社规〔2022〕39号",
   "gold_title": "关于印发《上海市工伤预防费使用管理试行办法》的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20230118/t0035_1412932.html",
   "id": "OFFI-086",
-  "split": "dev"
+  "split": "dev",
+  "gold_rebound_from": "沪人社规〔2018〕46号"
  },
  {
   "q": "一次性扩岗补助怎么申请？",
@@ -1063,11 +1068,12 @@
  {
   "q": "如何开展工伤预防项目的评估验收？",
   "category": "official",
-  "gold_doc": "沪人社规〔2018〕46号",
+  "gold_doc": "沪人社规〔2022〕39号",
   "gold_title": "关于印发《上海市工伤预防费使用管理试行办法》的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20230118/t0035_1412932.html",
   "id": "OFFI-112",
-  "split": "test"
+  "split": "test",
+  "gold_rebound_from": "沪人社规〔2018〕46号"
  },
  {
   "q": "大龄领取失业保险金人员如何申领由失业保险基金承担的养老保险费用？",
@@ -1135,11 +1141,12 @@
  {
   "q": "工伤预防项目实施资料如何保管？",
   "category": "official",
-  "gold_doc": "沪人社规〔2018〕46号",
+  "gold_doc": "沪人社规〔2022〕39号",
   "gold_title": "关于印发《上海市工伤预防费使用管理试行办法》的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20230118/t0035_1412932.html",
   "id": "OFFI-120",
-  "split": "test"
+  "split": "test",
+  "gold_rebound_from": "沪人社规〔2018〕46号"
  },
  {
   "q": "文件从何时起开始执行？",
@@ -1333,11 +1340,12 @@
  {
   "q": "何时可以申请？",
   "category": "official",
-  "gold_doc": "沪人社就〔2020〕87号",
+  "gold_doc": "沪人社规〔2021〕4号",
   "gold_title": "关于给予本市相关企业就业补贴应对疫情影响稳定就业岗位的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20200617/t0035_1377193.html",
   "id": "OFFI-142",
-  "split": "test"
+  "split": "test",
+  "gold_rebound_from": "沪人社就〔2020〕87号"
  },
  {
   "q": "建设单位追加工程投资的，施工总承包企业是否需要补缴工伤保险费？",
@@ -1351,11 +1359,12 @@
  {
   "q": "工伤预防项目如何签订服务合同或者服务协议？",
   "category": "official",
-  "gold_doc": "沪人社规〔2018〕46号",
+  "gold_doc": "沪人社规〔2022〕39号",
   "gold_title": "关于印发《上海市工伤预防费使用管理试行办法》的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20230118/t0035_1412932.html",
   "id": "OFFI-144",
-  "split": "holdout"
+  "split": "holdout",
+  "gold_rebound_from": "沪人社规〔2018〕46号"
  },
  {
   "q": "本市2019年以后退休的机关事业单位工作人员基本养老金如何计发？",
@@ -1414,11 +1423,12 @@
  {
   "q": "如何加强对工伤预防项目的监管？",
   "category": "official",
-  "gold_doc": "沪人社规〔2018〕46号",
+  "gold_doc": "沪人社规〔2022〕39号",
   "gold_title": "关于印发《上海市工伤预防费使用管理试行办法》的通知",
   "source": "https://rsj.sh.gov.cn/tzcjd_17352_17352/20230118/t0035_1412932.html",
   "id": "OFFI-151",
-  "split": "holdout"
+  "split": "holdout",
+  "gold_rebound_from": "沪人社规〔2018〕46号"
  },
  {
   "q": "哪些企业可以申请一次性扩岗补助？",

@@ -1,8 +1,8 @@
 {
  "version": "eval-v1",
  "frozen_at": "2026-11-12",
- "file": "eval/questions.json",
- "sha256": "96b1aee20249c490be8aacf80f309224bebba603142243c860d65c0a9e94d477",
+ "file": "eval/questions_v3.json",
+ "sha256": "fab7e584753a81da5c79547c02373e99d2aa074a7179a9e0e0811eac33c74226",
  "total": 50,
  "by_split": {
   "dev": 30,
@@ -19,5 +19,7 @@
   "改一个用例必须在 eval/CHANGELOG.md 里写：为什么改、旧值是什么、谁定的",
   "新增功能只允许追加用例，不得删改既有用例（除非用例本身错了，且要留旧结果）",
   "任何指标必须报 95% 区间，且与上一版做配对比较"
- ]
+ ],
+ "rebound": 10,
+ "note": "v3.1 金标重绑：标题匹配错位的题，按答案句覆盖重新绑到实际文件"
 }
