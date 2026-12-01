@@ -139,6 +139,38 @@ def _match(line: str) -> tuple[int, str] | None:
     return None
 
 
+PRE_LEAD = re.compile(r"^(?:为|根据|按照|依据|现将|为进一步|为贯彻|为落实|为规范|为做好|为加强)")
+
+
+def _preamble(lines: list[str], until: int) -> tuple[str, int, int] | None:
+    """首条编号之前的说明段。
+
+    规范性文件常把"适用对象 / 制定依据 / 施行说明"放在「第一条」前面，没有编号。
+    之前整段丢掉：实测 `沪人社规〔2018〕21号` 的官方答案就在这段里，正文块能覆盖、
+    条款覆盖 0/1。这里只收"像正文"的行：以 为/根据/按照… 开头，或 ≥40 字且带标点；
+    标题行、文号行、主送机关行（短且以冒号结尾）都跳过。
+    """
+    start = None
+    buf: list[str] = []
+    chars = 0
+    for i in range(until):
+        t = lines[i].strip()
+        if not t:
+            continue
+        looks_body = bool(PRE_LEAD.match(t)) or (len(t) >= 40 and re.search(r"[，。；：]", t))
+        if not looks_body:
+            if start is not None and buf:  # 说明段中间夹了标题/落款，收尾
+                break
+            continue
+        if start is None:
+            start = i
+        buf.append(t)
+        chars += len(t)
+    if start is None or chars < 20 or len(buf) < 1:
+        return None
+    return "\n".join(buf), start, start + len(buf) - 1
+
+
 def split_clauses(blocks: list[Block], doc_no: str = "") -> list[Clause]:
     # 1) 行级索引 + 全局偏移（引用定位要能回到原文的字符位置）
     lines: list[tuple[int, int, str, int | None]] = []  # block_idx, offset_in_block, text, page
@@ -221,6 +253,16 @@ def split_clauses(blocks: list[Block], doc_no: str = "") -> list[Clause]:
                           block_index=bidx, char_offset=lines[i][1], page=page,
                           start=off, end=pos[end_line - 1] + len(lines[end_line - 1][2]),
                           part=part_of[i]))
+    # 首条编号之前若有说明段，建成一条合成条款 path=["前言"]。
+    # 好处：前言常写"适用对象/制定依据/施行日期"，是真实问题的答案来源；坏处：多 1 条噪声。
+    if heads and out:
+        pre = _preamble([ln[2] for ln in lines], heads[0][0])
+        if pre:
+            body, a, b = pre
+            out.insert(0, Clause(path="前言", level=0, label="前言", text=body,
+                                 block_index=lines[a][0], char_offset=0, page=lines[a][3],
+                                 start=pos[a], end=pos[b] + len(lines[b][2]), part=part_of[a]))
+
     seen: dict[tuple[int, str], int] = {}
     for c in out:  # 只在同一份文档内计数：正文的「一、」与附件《办法》的「一、」是两回事
         key = (c.part, c.path)
