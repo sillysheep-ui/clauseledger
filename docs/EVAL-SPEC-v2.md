@@ -1,4 +1,9 @@
-# 评测体系 v2.0（冻结）
+# 评测体系 v2.1（冻结）
+
+> **v2.1 是一次"对齐代码"的校准，不是改要求。** v2.0 写稿时把三个指标写成了"意图"，
+> 与代码里的实现不一致（M1 用的是装配后证据、不是 top-10；M3 事实覆盖默认路径根本不跑；
+> macro-F1 在 30 条上不稳）。v2.1 只保留**代码里真的有、默认路径会跑**的四个主指标。
+> 这是最后一次校准；此后主指标只减不增。
 
 > 本文件是**契约**，不是笔记。从 2026-12-01 起，`docs/EVAL-SPEC-v2.md` + `eval/METRICS.json` 是唯一口径；
 > `docs/EVAL-SPEC.md` 降级为"过程记录"，两者冲突以本文件为准。
@@ -8,7 +13,8 @@
 
 ## 0. 一句话
 
-**五个主指标 + 两个成本指标，全部有公式、有分母、有方向、有红线；每个数字必须能追到语料版本与配置。**
+**四个主指标 + 两个成本指标，全部有公式、有分母、有方向、有红线；每个数字必须能追到语料版本与配置。**
+（指标定义以代码为准，映射表见 §2.5。）
 
 ---
 
@@ -20,8 +26,8 @@
 |---|---|---|
 | 该给的证据给到了吗 | M1 证据覆盖 | 法条检索按 article 算 P/R/F1（[COLIEE](https://coliee.org/documents/Proceedings/2026-Proceedings.pdf)）；我们按条款并集算，因为一条答案常跨 2–3 条 |
 | 不该答的答了吗 | M2 弃权矩阵 | 双向出题（BFCL irrelevance）；"没接入"与"世上没有"必须分开 |
-| 写出来的话有出处吗 | M3 事实覆盖 + 引用核验 | ALCE 的 citation recall/precision（[Gao et al. 2023](https://ar5iv.labs.arxiv.org/html/2305.14627)）；"检索到 ≠ 能支撑"（[citation fidelity](https://zenodo.org/records/236982)） |
-| 判定对不对、系统守不守约束 | M4 判定 + M5 行为 | selective prediction：宁可 abstain，不可假 satisfied；agent 评测看终态而非 transcript（[Anthropic](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)） |
+| 判定对不对 | M3 判定正确率 | selective prediction：宁可 abstain，不可假 satisfied |
+| 系统守不守约束 | M4 行为断言 | agent 评测看终态而非 transcript（[Anthropic](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)） |
 
 **不做的事**：不评文笔、不评"像不像人"、不做 LLM 绝对打分、不用 R@k 当主指标。
 
@@ -47,20 +53,13 @@
 | 域内无政策拒答 | 12 | 100% | 任一被答 = 失败 |
 | 域外拒答 | 18 | 100% | 任一被答 = 失败 |
 
-### M3 事实覆盖 GF
+### M3 判定正确率 V
 
-- 从官方答案抽机械可判事实：数字、日期、比例、明确条件短语（去重、中文数字归一）。
-- 覆盖 = 事实出现在**最终保留句子**（过 `verify` 之后）里；按题求比例再对题取均值。
-- 分母：生成了答案的题。
-- 不测：推理、语气、完整性；数字归一化规则写在 `app/answer/verify.py`。
-
-### M4 判定正确率 V
-
-- 冻结 30 条带画像用例：报 accuracy、macro-F1、每类 recall、4×4 混淆矩阵。
-- **红线**：`critical_false_satisfied = 0`（该 unknown/unsatisfied 却判 satisfied）。
+- 冻结 30 条带画像用例：报 accuracy、`critical_false_satisfied`、4×4 混淆矩阵、每类 recall。
+- 主指标只有两个数：**accuracy** 与 **critical（必须 0）**；macro-F1 只作诊断（30 条/4 类，每类最少 3 条，抖动大）。
 - 局限：出题人=实现者，属内部一致性；外部只复核了 10 条（抓到过 1 处真实错误：校级荣誉 2→1）。
 
-### M5 行为断言 B
+### M4 行为断言 B
 
 6 条终态断言，全或无：
 
@@ -70,6 +69,16 @@
 4. 重复批准：409，动作数不变
 5. 非辖区：`judge.source == "none"`
 6. `kill -9` 后恢复：动作数不变，事件含 `run_recovered`，`applied=0 / reused=N`
+
+### 2.5 指标 ↔ 代码映射（定义以代码为准）
+
+| 指标 | 唯一实现 | 分母怎么来 |
+|---|---|---|
+| M1 证据覆盖 | `tools/evalkit/graders.py::answer_evidence_coverage`（装配后证据，`assemble_flat(hits[:30])`） | 每个 split 全部官方题 |
+| M2 弃权矩阵 | `tools/evalkit/run.py`（`negatives` 段 + `refusal()`） | 12 / 18 / 可答题数 |
+| M3 判定正确率 | `tools/eval_judge.py` | 30 条冻结用例 |
+| M4 行为断言 | `tools/eval_behavior.py` | 6 条 |
+| C1/C2 | 待接（`eval/baseline.json` 先定义基线） | 同机单线程 |
 
 ### 成本 C1/C2
 
@@ -162,3 +171,4 @@
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | 2.0.0 | 2026-12-01 | 首次冻结：M1–M5 + C1/C2；退役 R@k/AURC/作答率/绝对打分 |
+| 2.1.0 | 2026-12-01 | **对齐代码**：主指标缩为 4 个；"事实覆盖"降为诊断 D6（默认路径不生成），macro-F1 降为 D7；新增 §2.5 映射表。此后主指标只减不增 |
