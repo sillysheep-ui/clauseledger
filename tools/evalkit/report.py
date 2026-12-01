@@ -55,6 +55,9 @@ def render(title: str, res: dict) -> str:
             f"{res.get('false_refused', 0)}/{n}（可核对子集 {res.get('false_refused_live', 0)}/{res.get('n_live', n)}）"
             f" · {neg.get('neg_answered', 0)} | 不该拒的拒了 / 没有政策却答了 |"
         )
+        lines.append(
+            f"| 追问（clarify） | {res.get('clarify', 0)}/{n} | 缺用户信息，不算拒答；单列 |"
+        )
     lines += [
         "| Groundedness | 未在本套件内 | 生成层单独跑 |",
         f"| stale_gold（数据缺口） | {n - len(live)}/{n} | 金标文件的叶子里覆盖不到官方答案句，单列不计入上面的分母 |",

@@ -81,3 +81,21 @@ no_candidates / threshold_weak / model_refused / model_asked`）。21 条拒答�
 
 > 记这条台账的规矩：**每条失败必须能指到一个函数或一行规则**；
 > 指不到的，说明还没查清楚，不算进台账。
+
+
+## 生产默认口径（rerank + 语义判据 + 多跳全开，dev n=114，2026-12-01）
+
+| 类 | 条数 | 说明 |
+|---|---|---|
+| stale_gold | 44 | 标注错位，无法判断该不该答 |
+| retrieval_miss | 19 | 金标条款没进 top-50 |
+| evidence_but_refused | 7 | 证据够却拒（F1/F2 的主因） |
+| model_refused | 6 | 语义判据判拒 |
+| domain_gate | 3 | 领域闸直接拦（F3） |
+| model_asked | 3 | 语义判据要求补信息（另有 clarify 共 8 条） |
+| ok | 32 | AEC 与条款召回都成立 |
+
+**关键发现**：把语义判据和多跳打开后，拒答从 21 涨到 40（其中 clarify 8），
+`evidence_but_refused` 从 2 涨到 7。原因不是证据变少（AEC 仍是 47%），
+而是**判据只看 top-6，而 AEC/装配看 top-50**——两个窗口不一致，判据在"够不到它眼前那几条"时判拒。
+这两项目前是默认开启的，属于"功能上线但口径没对齐"的状态。

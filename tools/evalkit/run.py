@@ -111,13 +111,16 @@ def main(argv: list[str] | None = None) -> int:
         rows += evaluate(partial, answers, args.workers, not args.no_cache)
 
     neg = negatives(splits[0] if len(splits) == 1 else None)
-    false_refused = sum(1 for r in rows if r["outcome"] != "answer")
+    # clarify（要用户补信息）不是拒答：它没有给结论，但也没说"没有政策"。
+    clarify = sum(1 for r in rows if r["outcome"] == "clarify")
+    false_refused = sum(1 for r in rows if r["outcome"] not in ("answer", "clarify"))
     # 金标错位（stale_gold）的题，无法判断"该不该答"；按可核对子集另报一个数。
     live_rows = [r for r in rows if r.get("state") != "stale_gold"]
-    false_refused_live = sum(1 for r in live_rows if r["outcome"] != "answer")
+    false_refused_live = sum(1 for r in live_rows if r["outcome"] not in ("answer", "clarify"))
     res = {"suite": args.suite, "splits": splits, "rows": rows, "negatives": neg,
            "false_refused": false_refused,
-           "false_refused_live": false_refused_live, "n_live": len(live_rows), "rerank": os.environ.get("CLAUSELEDGER_RERANK", "1"),
+           "false_refused_live": false_refused_live, "n_live": len(live_rows),
+           "clarify": clarify, "rerank": os.environ.get("CLAUSELEDGER_RERANK", "1"),
            "corpus": R.corpus_version()}
     if args.debug_rank:
         n = len(rows)
