@@ -1,72 +1,141 @@
-"""评测门禁：把报告里的数字变成退出码。
+"""评测门禁：把 run bundle 里的数字变成退出码。
 
-硬规则（任何一条不过就直接失败）：
-  * 误答必须为 0（没有政策却作答）
-  * 域内无政策 / 域外的拒答率必须 100%
-  * AEC 不得比基线低 5pp 以上（基线在 eval/baseline.json，用 --update-baseline 写）
+读 `eval/LATEST`（或指定 run 目录）下的 summary.json：
+  硬规则（exit 2）：
+    * 误答 = 0（域内无政策 / 域外被答）
+    * 两类拒答必须 100%
+    * 判定 critical_false_satisfied = 0
+    * 行为断言全过
+    * 冻结校验无硬违规
+  软规则（exit 3，`--allow-regress` 可放行并记警告）：
+    * M1 不低于基线 5pp（按 split+配置）
+    * 判定准确率 ≥ 90%
+    * C1（token/题）不高于基线 30%
 
-用法：
-    python -m tools.eval_gate                    # 取最新报告
-    python -m tools.eval_gate eval/reports/x.json
-    python -m tools.eval_gate --update-baseline
+基线在 eval/baseline.json（v2，按 split:cfg 分组）。`--update-baseline --reason "..."`
+显式更新，并把 git sha 与时间写进去。
 """
 from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime
 from pathlib import Path
 
 BASELINE = Path("eval/baseline.json")
-TOL = 0.05
+LATEST = Path("eval/LATEST")
+TOL_AEC = 0.05
+TOL_COST = 0.30
+MIN_JUDGE = 0.90
 
 
-def latest() -> Path:
-    files = sorted(Path("eval/reports").glob("*.json"), key=lambda p: p.stat().st_mtime)
-    if not files:
-        raise SystemExit("没有报告，先跑 python -m tools.evalkit.run")
-    return files[-1]
+def load_json(p: Path) -> dict:
+    return json.loads(p.read_text("utf-8"))
 
 
-def main(argv: list[str] | None = None) -> int:
+def load_baseline() -> dict:
+    if not BASELINE.exists():
+        return {"version": 2, "entries": {}}
+    raw = load_json(BASELINE)
+    if "entries" in raw:
+        return raw
+    # 旧格式 {aec,n,source} → v2
+    old = {"m1": raw.get("aec"), "n": raw.get("n"), "git": "unknown", "at": "unknown"}
+    return {"version": 2, "entries": {"dev:rr1-gr0-pl0": old}}
+
+
+def pick_report(summary: dict) -> tuple[str, dict] | tuple[None, None]:
+    m1 = summary.get("m1") or {}
+    for tag in ("full", "smoke"):
+        if tag in m1:
+            return tag, m1[tag]
+    return None, None
+
+
+def main(argv: list[str] | None = None, test_summary: dict | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("path", nargs="?")
+    ap.add_argument("run", nargs="?", default="", help="run 目录（默认 eval/LATEST）")
+    ap.add_argument("--allow-regress", action="store_true")
     ap.add_argument("--update-baseline", action="store_true")
+    ap.add_argument("--reason", default="")
     args = ap.parse_args(argv)
 
-    path = Path(args.path) if args.path else latest()
-    res = json.loads(path.read_text(encoding="utf-8"))
-    rows, neg = res["rows"], res.get("negatives", {})
-    n = len(rows)
-    aec = sum(1 for r in rows if r.get("aec")) / n if n else 0.0
+    run_dir = Path(args.run) if args.run else Path(LATEST.read_text("utf-8").strip())
+    summary = test_summary or load_json(run_dir / "summary.json")
+    hard: list[str] = []
+    soft: list[str] = []
+    warnings: list[str] = []
 
-    if args.update_baseline:
-        BASELINE.parent.mkdir(parents=True, exist_ok=True)
-        BASELINE.write_text(json.dumps({"aec": round(aec, 4), "n": n, "source": path.name}, indent=2),
-                            encoding="utf-8")
-        print(f"基线已更新：AEC {aec:.0%}（n={n}）")
-        return 0
+    tag, m1 = pick_report(summary)
+    if m1 is None:
+        hard.append("找不到 full/smoke 报告（M1 缺失）")
+    cfg = summary.get("cfg", "rr1-gr0-pl0")
+    split = "dev"
 
-    fails: list[str] = []
-    if neg.get("neg_answered", 0):
-        fails.append(f"误答 {neg['neg_answered']} 条（必须 0）")
-    if neg.get("no_policy_refused", 0) != neg.get("no_policy_n", 0):
-        fails.append("域内无政策拒答未达 100%")
-    if neg.get("oos_refused", 0) != neg.get("oos_n", 0):
-        fails.append("域外拒答未达 100%")
+    # ---- 硬规则
+    for t, m2 in (summary.get("m2") or {}).items():
+        answered = m2.get("neg_answered", 0)
+        if answered:
+            hard.append(f"[{t}] 误答 {answered} 条（必须 0）")
+        if m2.get("no_policy_refused") != m2.get("no_policy_n"):
+            hard.append(f"[{t}] 域内无政策拒答 {m2.get('no_policy_refused')}/{m2.get('no_policy_n')}，必须全拒")
+        if m2.get("oos_refused") != m2.get("oos_n"):
+            hard.append(f"[{t}] 域外拒答 {m2.get('oos_refused')}/{m2.get('oos_n')}，必须全拒")
+    m3 = summary.get("m3") or {}
+    if m3 and m3.get("critical"):
+        hard.append(f"判定红线：critical_false_satisfied={m3['critical']}")
+    m4 = summary.get("m4") or {}
+    if m4 and m4.get("passed") != m4.get("n"):
+        hard.append(f"行为断言 {m4.get('passed')}/{m4.get('n')}：{m4.get('failed')}")
+    freeze = summary.get("freeze") or {}
+    if "freeze" in summary and freeze.get("exit") not in (0, None):
+        hard.append("冻结校验不合规（见 logs/freeze.log）")
 
-    base = {}
-    if BASELINE.exists():
-        base = json.loads(BASELINE.read_text(encoding="utf-8"))
-        if aec < base.get("aec", 0) - TOL:
-            fails.append(f"AEC {aec:.0%} 比基线 {base['aec']:.0%} 低超过 {TOL:.0%}")
+    # ---- 软规则
+    baseline = load_baseline()
+    key = f"{split}:{cfg}"
+    base = (baseline.get("entries") or {}).get(key)
+    if m1 is not None:
+        if m1["n"] < 50:
+            warnings.append(f"M1 样本只有 {m1['n']} 题（smoke），不与基线比较")
+        elif base and base.get("m1") is not None:
+            if m1["aec"] < base["m1"] - TOL_AEC:
+                soft.append(f"M1 {m1['aec']:.0%} 比基线 {base['m1']:.0%} 低超过 {TOL_AEC:.0%}")
+        elif m1["n"] >= 50:
+            warnings.append(f"基线里没有 {key}，跳过 M1 对比")
+        if args.update_baseline:
+            baseline.setdefault("entries", {})[key] = {
+                "m1": round(m1["aec"], 4), "n": m1["n"],
+                "m3": (summary.get("m3") or {}).get("accuracy"),
+                "c1": round(((summary.get("cost") or {}).get("tokens_in", 0)
+                             + (summary.get("cost") or {}).get("tokens_out", 0)) / max(m1["n"], 1), 1),
+                "git": (summary.get("manifest") or {}).get("git_sha", "unknown")[:10],
+                "at": datetime.now().strftime("%Y-%m-%d"),
+                "reason": args.reason or "",
+            }
+            BASELINE.write_text(json.dumps(baseline, ensure_ascii=False, indent=1), "utf-8")
+            print(f"基线已更新 {key}: M1 {m1['aec']:.0%}（n={m1['n']}）")
+            return 0
+    if m3 and m3.get("accuracy") is not None and m3["accuracy"] < MIN_JUDGE:
+        soft.append(f"判定准确率 {m3['accuracy']:.0%} < {MIN_JUDGE:.0%}")
+    cost = summary.get("cost") or {}
+    if base and base.get("c1") and cost.get("calls"):
+        c1 = (cost["tokens_in"] + cost["tokens_out"]) / max((m1 or {}).get("n", 1), 1)
+        if c1 > base["c1"] * (1 + TOL_COST):
+            soft.append(f"C1 {c1:.0f} tok/题 比基线 {base['c1']:.0f} 高超过 {TOL_COST:.0%}")
 
-    print(f"报告 {path.name} · n={n} · AEC {aec:.0%}" + (f" · 基线 {base['aec']:.0%}" if base else ""))
-    if fails:
-        print("FAIL")
-        for f in fails:
-            print(" -", f)
-        return 1
-    print("PASS")
+    for w in warnings:
+        print(f"[warn] {w}")
+    for h in hard:
+        print(f"[FAIL] {h}")
+    for s in soft:
+        print(f"[{ 'WARN' if args.allow_regress else 'FAIL'}] {s}")
+    ok = not hard and (not soft or args.allow_regress)
+    print("\n" + ("PASS" if ok else "FAIL") + f"（run {run_dir}）")
+    if hard:
+        return 2
+    if soft and not args.allow_regress:
+        return 3
     return 0
 
 

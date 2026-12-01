@@ -10,10 +10,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import httpx
+
+from app.llm import ledger
 
 from .context import Evidence, render
 
@@ -131,6 +134,7 @@ def generate(question: str, ev: list[Evidence], *, rules: str | None = None,
         if hit:
             return Draft(**hit, cached=True)
 
+    t0 = time.perf_counter()
     try:
         r = httpx.post(API, timeout=TIMEOUT,
                        headers={"Authorization": f"Bearer {api_key()}"},
@@ -141,6 +145,7 @@ def generate(question: str, ev: list[Evidence], *, rules: str | None = None,
         j = r.json()
         content = j["choices"][0]["message"]["content"]
         usage = j.get("usage") or {}
+        ledger.record("generate", MODEL, usage, (time.perf_counter() - t0) * 1000)
     except Exception:  # noqa: BLE001 - 网络/限流/超时都退回截取式
         return None
 

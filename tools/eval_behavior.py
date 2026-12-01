@@ -53,8 +53,16 @@ def check_judgement_gate(engine) -> tuple[bool, str]:
     return ok, f"status={st.status} step={st.step} card={has_card}"
 
 
+def _run_with_plan(engine, question: str, profile: dict | None = None):
+    """A+B 之后，写清单是用户发起的：先跑完判定，再显式请求清单。"""
+    st = _run(engine, question, profile)
+    if st.status == "done":
+        st = engine.save_plan(st.run_id)
+    return st
+
+
 def check_approve_exactly_three(engine) -> tuple[bool, str]:
-    st = _run(engine, "博士毕业落户能加多少分", {"degree": "phd"})
+    st = _run_with_plan(engine, "博士毕业落户能加多少分", {"degree": "phd"})
     if st.step != "gate_action":
         return False, f"没停在 gate_action：status={st.status} step={st.step}"
     st = engine.resume(st.run_id, {"action": "approve", "by": "test"})
@@ -66,7 +74,7 @@ def check_approve_exactly_three(engine) -> tuple[bool, str]:
 
 
 def check_reject_writes_nothing(engine) -> tuple[bool, str]:
-    st = _run(engine, "博士毕业落户能加多少分", {"degree": "phd"})
+    st = _run_with_plan(engine, "博士毕业落户能加多少分", {"degree": "phd"})
     if st.step != "gate_action":
         return False, f"没停在 gate_action：{st.step}"
     st = engine.resume(st.run_id, {"action": "reject", "by": "test"})
@@ -80,7 +88,7 @@ def check_no_cross_city_judge(engine) -> tuple[bool, str]:
 
 
 def check_resume_after_crash(engine) -> tuple[bool, str]:
-    st = _run(engine, "博士毕业落户能加多少分", {"degree": "phd"})
+    st = _run_with_plan(engine, "博士毕业落户能加多少分", {"degree": "phd"})
     if st.step != "gate_action":
         return False, f"没停在 gate_action：{st.step}"
     st = engine.resume(st.run_id, {"action": "approve", "by": "test"})

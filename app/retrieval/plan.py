@@ -15,11 +15,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 
 import httpx
 
 from app.answer.generate import API, MODEL, api_key
+from app.llm import ledger
 
 CACHE = Path(os.environ.get("CLAUSELEDGER_PLAN_CACHE", "data/cache/plan.json"))
 TIMEOUT = float(os.environ.get("CLAUSELEDGER_PLAN_TIMEOUT", "30"))
@@ -101,6 +103,7 @@ def plan(query: str, hits: list, judgement) -> list[dict]:
         lines.append(f"[E{n}] 《{c.doc_no}》{' / '.join(c.path)}：{c.text[:120]}")
     user = (f"【问题】{query}\n【这轮缺口】{'、'.join(missing) or reason or '证据不足以回答'}"
             f"\n【已有候选】\n" + "\n".join(lines))
+    t0 = time.perf_counter()
     try:
         r = httpx.post(
             API,
@@ -112,7 +115,9 @@ def plan(query: str, hits: list, judgement) -> list[dict]:
             timeout=TIMEOUT,
         )
         r.raise_for_status()
-        qs = parse(r.json()["choices"][0]["message"]["content"])
+        _j = r.json()
+        ledger.record("plan", MODEL, _j.get("usage"), (time.perf_counter() - t0) * 1000)
+        qs = parse(_j["choices"][0]["message"]["content"])
     except Exception:  # noqa: BLE001
         return []
     qs = [q for q in qs if q["q"] and q["q"] != query][:MAX_Q]

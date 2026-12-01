@@ -10,6 +10,8 @@ jobs:
     runs-on: ${{ vars.EVAL_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
@@ -24,8 +26,6 @@ jobs:
             echo "::notice::本 runner 没有语料，跳过行为与冒烟评测"
           fi
       - if: steps.corpus.outputs.has == 'true'
-        run: uv run python -m tools.eval_behavior
-      - if: steps.corpus.outputs.has == 'true'
-        run: uv run python -m tools.evalkit.run --suite smoke
-      - if: steps.corpus.outputs.has == 'true'
-        run: uv run python -m tools.eval_gate
+        run: uv run python -m tools.evalkit --set pr
+      - if: steps.corpus.outputs.has != 'true'
+        run: uv run python -m tools.evalkit --set pr --skip smoke

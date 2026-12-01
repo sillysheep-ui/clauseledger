@@ -13,12 +13,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
 
 from app.answer.generate import API, MODEL, api_key
+from app.llm import ledger
 
 CACHE = Path(os.environ.get("CLAUSELEDGER_GRADE_CACHE", "data/cache/grade.json"))
 TIMEOUT = float(os.environ.get("CLAUSELEDGER_GRADE_TIMEOUT", "30"))
@@ -87,6 +89,7 @@ def _cache_put(k: str, v: dict) -> None:
 
 
 def _call(messages: list[dict]) -> str:
+    t0 = time.perf_counter()
     r = httpx.post(
         API,
         headers={"Authorization": f"Bearer {api_key()}", "Content-Type": "application/json"},
@@ -95,7 +98,9 @@ def _call(messages: list[dict]) -> str:
         timeout=TIMEOUT,
     )
     r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    j = r.json()
+    ledger.record("grade", MODEL, j.get("usage"), (time.perf_counter() - t0) * 1000)
+    return j["choices"][0]["message"]["content"]
 
 
 def parse(text: str) -> dict | None:

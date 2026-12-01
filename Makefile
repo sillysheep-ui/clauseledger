@@ -1,4 +1,13 @@
-.PHONY: eval-smoke eval-full eval-behavior eval-citation eval-gate
+.PHONY: eval-pr eval-nightly eval-all eval-smoke eval-full eval-behavior eval-judge eval-memory eval-citation eval-gate eval-diff eval-trend eval-review
+
+eval-pr:
+	uv run python -m tools.evalkit --set pr
+
+eval-nightly:
+	uv run python -m tools.evalkit --set nightly --trials 3
+
+eval-all:
+	uv run python -m tools.evalkit --set all
 
 eval-smoke:
 	uv run python -m tools.evalkit.run --suite smoke
@@ -23,3 +32,9 @@ eval-diff:
 
 eval-gate:
 	uv run python -m tools.eval_gate
+
+eval-trend:
+	uv run python -m tools.eval_trend
+
+eval-review:
+	uv run python -m tools.eval_review export --kind citation

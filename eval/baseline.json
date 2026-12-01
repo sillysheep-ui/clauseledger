@@ -1,5 +1,15 @@
 {
-  "aec": 0.4737,
-  "n": 114,
-  "source": "eval-20261126-152000-full.json"
+ "version": 2,
+ "note": "按 split:配置 分组；由 tools/eval_gate.py --update-baseline 维护。",
+ "entries": {
+  "dev:rr1-gr0-pl0": {
+   "m1": 0.5,
+   "n": 114,
+   "m3": 1.0,
+   "c1": null,
+   "git": "da531bc",
+   "at": "2026-12-01",
+   "reason": "v0.3.24 前言条款 + 重排开 + 判据/多跳关（可比口径）"
+  }
+ }
 }

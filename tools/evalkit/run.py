@@ -33,12 +33,36 @@ def _corpus_hash() -> str:
         return "nocorpus"
 
 
+def _code_hash() -> str:
+    """缓存键必须含代码指纹：否则改完检索/判据代码会命中旧缓存（假绿）。"""
+    h = hashlib.sha256()
+    roots = [Path("app/retrieval"), Path("app/answer"), Path("app/judgement"), Path("tools/evalkit")]
+    for root in roots:
+        for f in sorted(root.glob("*.py")):
+            h.update(f.name.encode())
+            h.update(f.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def _model_ids() -> str:
+    return (f"{os.environ.get('CLAUSELEDGER_MODEL', 'deepseek-chat')}"
+            f"+{os.environ.get('CLAUSELEDGER_RERANK_MODEL', 'bge-reranker-v2-m3')}")
+
+
 def _cfg() -> str:
-    """缓存键必须含"所有会改变结果的开关"，否则 A/B 两边会读到同一份缓存。"""
+    """缓存键 v5：代码 + 语料 + 开关 + 模型 + 口径版本，缺一不可。"""
     flags = (f"rr{os.environ.get('CLAUSELEDGER_RERANK', '1')}"
              f"-gr{os.environ.get('CLAUSELEDGER_GRADE', '1')}"
              f"-pl{os.environ.get('CLAUSELEDGER_PLAN', '1')}")
-    return f"v4-{flags}-{_corpus_hash()}"
+    spec = Path("eval/METRICS.json")
+    ver = "unknown"
+    if spec.exists():
+        try:
+            ver = json.loads(spec.read_text("utf-8")).get("version", "unknown")
+        except Exception:  # noqa: BLE001
+            pass
+    raw = f"{_code_hash()}|{_corpus_hash()}|{flags}|{_model_ids()}|{ver}"
+    return f"v5-{hashlib.sha256(raw.encode()).hexdigest()[:16]}-{flags}"
 
 
 def _load_cache(path: Path) -> dict:
@@ -91,6 +115,9 @@ def negatives(split: str | None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from app.llm import ledger as _ledger
+
+    _tok = _ledger.start()
     ap = argparse.ArgumentParser()
     ap.add_argument("--suite", choices=["smoke", "full"], default="smoke")
     ap.add_argument("--split", default=None)
@@ -117,7 +144,9 @@ def main(argv: list[str] | None = None) -> int:
     # 金标错位（stale_gold）的题，无法判断"该不该答"；按可核对子集另报一个数。
     live_rows = [r for r in rows if r.get("state") != "stale_gold"]
     false_refused_live = sum(1 for r in live_rows if r["outcome"] not in ("answer", "clarify"))
+    _cost = _ledger.summarize(_ledger.stop(_tok))
     res = {"suite": args.suite, "splits": splits, "rows": rows, "negatives": neg,
+           "cost": _cost,
            "false_refused": false_refused,
            "false_refused_live": false_refused_live, "n_live": len(live_rows),
            "clarify": clarify, "rerank": os.environ.get("CLAUSELEDGER_RERANK", "1"),

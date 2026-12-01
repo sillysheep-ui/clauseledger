@@ -71,9 +71,18 @@ def check(report: dict, spec: dict) -> tuple[list[str], list[str]]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--check", required=True, help="evalkit 报告 JSON")
+    ap.add_argument("--check", default="", help="evalkit 报告 JSON")
+    ap.add_argument("--check-latest", action="store_true", help="校验 eval/reports 下最新一份报告")
     ap.add_argument("--spec", default=str(SPEC))
     args = ap.parse_args(argv)
+    if args.check_latest:
+        files = sorted(Path("eval/reports").glob("*.json"), key=lambda x: x.stat().st_mtime)
+        if not files:
+            print("没有报告可校验（先跑 evalkit.run）")
+            return 0
+        args.check = str(files[-1])
+    if not args.check:
+        ap.error("需要 --check 或 --check-latest")
 
     spec = load(args.spec)
     report = load(args.check)

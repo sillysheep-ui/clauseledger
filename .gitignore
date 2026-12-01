@@ -83,3 +83,7 @@ data/derived/
 spikes/
 eval/cache/
 eval/citation_sample.csv
+eval/runs/
+eval/review/
+eval/labels/
+eval/LATEST
