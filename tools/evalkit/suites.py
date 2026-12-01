@@ -29,8 +29,9 @@ SUITES: dict[str, Suite] = {
                     kind="check", note="报告是否符合冻结口径"),
     "smoke": Suite("smoke", "tools.evalkit.run", ("--suite", "smoke"), needs_corpus=True,
                    kind="report", note="10 题冒烟"),
-    "full": Suite("full", "tools.evalkit.run", ("--suite", "full"), needs_corpus=True,
-                  kind="report", note="三个 split 全量"),
+    # 单线程：重排/embedding 在多线程首次加载时会死锁甚至 SIGSEGV（实测 3 小时无进展）。
+    "full": Suite("full", "tools.evalkit.run", ("--suite", "full", "--workers", "1"),
+                  needs_corpus=True, kind="report", note="三个 split 全量（单线程）"),
     "memory": Suite("memory", "tools.eval_memory", ("--json",), needs_corpus=True,
                     kind="json_stdout", note="记忆继承 / 改口 / 泄漏"),
     "citation": Suite("citation", "tools.eval_citation", ("--sample", "50"), needs_corpus=True,
