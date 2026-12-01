@@ -24,7 +24,8 @@ from app.llm import ledger
 
 CACHE = Path(os.environ.get("CLAUSELEDGER_GRADE_CACHE", "data/cache/grade.json"))
 TIMEOUT = float(os.environ.get("CLAUSELEDGER_GRADE_TIMEOUT", "30"))
-K = int(os.environ.get("CLAUSELEDGER_GRADE_K", "30"))
+# 不设窗口上限：判据要看到装配后上下文里可能出现的全部候选。
+K = int(os.environ.get("CLAUSELEDGER_GRADE_K", "0"))
 ITEM_CAP = int(os.environ.get("CLAUSELEDGER_GRADE_ITEM_CAP", "1200"))
 
 SYSTEM = """你是政策检索的评审。给定一个问题与若干候选条款，判断它们能不能支撑回答。
@@ -121,7 +122,8 @@ def parse(text: str) -> dict | None:
 
 def judge(query: str, hits: list) -> Judgement | None:
     """hits: 带 .clause 的候选（已按分数排序）。模型不可用/解析失败返回 None。"""
-    cand = [h for h in hits[:K] if getattr(h, "clause", None) is not None]
+    pool = hits[:K] if K else hits
+    cand = [h for h in pool if getattr(h, "clause", None) is not None]
     if not cand:
         return None
     lines = []

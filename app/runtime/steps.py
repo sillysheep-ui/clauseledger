@@ -65,7 +65,8 @@ def retrieve(state, decision):
     if state.coverage and not state.coverage["allows_retrieval"]:
         state.hits = []
         return
-    a = search_result(state.question, k=5)
+    # k 与装配上限保持一致：判据、装配、生成看到的是同一批候选。
+    a = search_result(state.question, k=30)
     state.hits = [_hit_dict(h) for h in a.hits]
     state.answer = {**(state.answer or {}), "kind": a.kind, "reason": a.reason,
                     "searched": a.searched, "as_of": a.as_of, "n_candidates": a.n_candidates,

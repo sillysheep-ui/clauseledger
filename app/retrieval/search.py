@@ -538,13 +538,15 @@ def decide(p: Pool, out: list[Hit], *, k: int, as_of: str,
     else:
         weak = (out[0].score < min_score_strong and margin < min_margin_strong) or \
                (_AGREE is False and out[0].score < 5.0)
-    hits = _attach_related(p.query, _prefer_effective(_collapse(out), as_of)[:k], p.clauses)
-
+    # 判据看的是"装配前可能进上下文的全部候选"（collapse 后不再按 k 截断）：
+    # 判据窗口比上下文窄，就会出现"证据够却判拒"。
+    pool = _prefer_effective(_collapse(out), as_of)
     try:
         from app.retrieval import grade as _grade
-        jd = _grade.judge(p.query, hits) if _grade.enabled() else None
+        jd = _grade.judge(p.query, pool) if _grade.enabled() else None
     except Exception:  # noqa: BLE001
         jd = None
+    hits = _attach_related(p.query, pool[:k], p.clauses)
 
     # 一轮补检索：判决是 ask/refuse、或压根没有语义判据但分数很弱、或首条覆盖太低
     need_hop = multi and (
@@ -565,7 +567,7 @@ def decide(p: Pool, out: list[Hit], *, k: int, as_of: str,
                           n_docs, len(out), searched=_searched(n_docs, len(p.qt)),
                           gap=_gap(p.qt), as_of=as_of, confidence="low",
                           grades=jd.to_dict(), plan=hop_info)
-        hits = _grade.reorder(hits, jd.labels)[:k]
+        hits = _attach_related(p.query, _grade.reorder(pool, jd.labels)[:k], p.clauses)
         if jd.decision == "ask" and jd.missing:
             return Answer(hits, "；".join(jd.missing[:3]), "clarify", n_docs, len(out),
                           searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
