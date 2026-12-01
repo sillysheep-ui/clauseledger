@@ -1,3 +1,5 @@
+> **本文件是过程记录，不是口径。** 冻结口径见 [`docs/EVAL-SPEC-v2.md`](EVAL-SPEC-v2.md) 与 `eval/METRICS.json`；两者冲突以 v2 为准。
+
 # 评测规范
 
 ## 1. 判据与退役
