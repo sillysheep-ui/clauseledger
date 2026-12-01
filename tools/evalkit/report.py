@@ -52,7 +52,8 @@ def render(title: str, res: dict) -> str:
         )
         lines.append(
             "| 误拒 / 误答 | "
-            f"{res.get('false_refused', 0)}/{n} · {neg.get('neg_answered', 0)} | 不该拒的拒了 / 没有政策却答了 |"
+            f"{res.get('false_refused', 0)}/{n}（可核对子集 {res.get('false_refused_live', 0)}/{res.get('n_live', n)}）"
+            f" · {neg.get('neg_answered', 0)} | 不该拒的拒了 / 没有政策却答了 |"
         )
     lines += [
         "| Groundedness | 未在本套件内 | 生成层单独跑 |",
@@ -69,9 +70,27 @@ def render(title: str, res: dict) -> str:
         ("stale_gold", "语料里找不到覆盖官方答案句的金标条款（分母外单列）"),
         ("retrieval_miss", "金标条款存在但没进 top-50"),
         ("sentence_missed", "金标条款进了证据，但答案句没被覆盖"),
+        ("evidence_but_refused", "证据够（AEC+条款召回成立）却拒了——最该修的误拒"),
+        ("coverage_gate", "地区/覆盖闸直接拒（0 次检索）"),
+        ("domain_gate", "领域词闸直接拒（题面没有政策词）"),
+        ("no_candidates", "候选为空（相关性下限）"),
+        ("threshold_weak", "阈值判据判弱（分数/分差不够）"),
+        ("model_refused", "语义判据判拒（模型说没有能支撑的条款）"),
+        ("model_asked", "语义判据要求补充信息"),
         ("ok", "AEC 与条款召回都成立"),
     ):
-        lines.append(f"| {key} | {sum(1 for r in rows if r.get('taxonomy') == key)} | {desc} |")
+        n = sum(1 for r in rows if r.get("taxonomy") == key)
+        if n:
+            lines.append(f"| {key} | {n} | {desc} |")
+    gates: dict[str, int] = {}
+    for r in rows:
+        if r.get("outcome") != "answer" and r.get("taxonomy") != "stale_gold":
+            g = r.get("taxonomy") or "unknown"
+            gates[g] = gates.get(g, 0) + 1
+    if gates:
+        lines += ["", "## 拒答归因（按类）", "", "| 类 | 条数 |", "|---|---|"]
+        for k, v in sorted(gates.items(), key=lambda x: -x[1]):
+            lines.append(f"| {k} | {v} |")
     if res.get("rank_debug"):
         lines += ["", "## 诊断（不作结论）", "", "| 指标 | 值 |", "|---|---|"]
         for k, v in res["rank_debug"].items():

@@ -94,5 +94,39 @@ def answer_evidence_coverage(q: dict, answer: str, hits: list | None = None) -> 
 
 
 def refusal(q: dict) -> dict:
+    """不只记"拒了没有"，还记"被哪一道闸拦的"——评测要能直接归因。"""
     a = S.search_result(q.get("q_ctx") or q["q"], k=10)
-    return {"outcome": a.outcome, "reason": a.reason, "kind": a.kind}
+    top1 = a.hits[0].coverage if a.hits else 0.0
+    return {"outcome": a.outcome, "reason": a.reason, "kind": a.kind,
+            "judged": bool(getattr(a, "grades", None)),
+            "candidates": a.n_candidates,
+            "top1_cov": round(float(top1), 2)}
+
+
+GATES = ("coverage_gate", "domain_gate", "no_candidates", "threshold_weak",
+         "model_refused", "model_asked")
+
+
+def classify(aec: bool, rank: int | None, state: str, ref: dict) -> str:
+    """把一条 case 归到七类。规则集中在这里，改分类只改这一个函数。"""
+    if state == "stale_gold":
+        return "stale_gold"
+    if ref.get("outcome") == "answer":
+        if aec and rank:
+            return "ok"
+        return "retrieval_miss" if rank is None else "sentence_missed"
+    if aec and rank:
+        # 证据明明够，系统却拒了——这一类最值得看，不能被"哪个闸拦的"盖掉。
+        return "evidence_but_refused"
+    kind = ref.get("kind")
+    if kind == "not_covered":
+        return "coverage_gate"
+    if kind == "out_of_domain":
+        return "domain_gate"
+    if kind == "insufficient":
+        return "no_candidates" if not ref.get("candidates") else "threshold_weak"
+    if kind == "clarify":
+        return "model_asked"
+    if kind == "no_direct_clause":
+        return "model_refused" if ref.get("judged") else "threshold_weak"
+    return "other"

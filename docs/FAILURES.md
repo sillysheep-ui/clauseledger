@@ -55,7 +55,21 @@
 
 ---
 
-## 汇总
+## 汇总（2026-12-01 起评测直接归因）
+
+`evalkit` 每条 case 现在记录 `refusal{kind, reasoned, top1_cov, candidates}`，
+taxonomy 从 4 类扩到 10 类（新增 `evidence_but_refused / domain_gate / coverage_gate /
+no_candidates / threshold_weak / model_refused / model_asked`）。21 条拒答的分布：
+
+| 类 | 条数 | 说明 |
+|---|---|---|
+| stale_gold | 15 | 金标错位，无法判断该不该答 |
+| domain_gate | 3 | 题面没有政策词，领域闸直接拦（F3） |
+| evidence_but_refused | 2 | 证据够却拒（F1/F2） |
+| threshold_weak | 1 | 阈值判据判弱 |
+
+**可核对子集（70 题）里的误拒是 6 条 = 8.6%**（此前报的 21/114=18% 把 15 条标注错位也算进去了，
+偏悲观）。
 
 | 类别 | 条数 | 是否缺陷 | 下一步 |
 |---|---|---|---|
@@ -63,7 +77,7 @@
 | 领域闸误杀（F3） | 3 | 是 | 领域闸改成看检索结果 |
 | 泛问检索不到（F4） | 2 | 是 | 文件级召回兜底 |
 | stale_gold（F5） | 44 | 否 | 按答案句重标 |
-| 其余（表述差异等） | 10 | 待归类 | 逐条看 |
+
 
 > 记这条台账的规矩：**每条失败必须能指到一个函数或一行规则**；
 > 指不到的，说明还没查清楚，不算进台账。

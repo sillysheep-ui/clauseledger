@@ -38,7 +38,7 @@ def _cfg() -> str:
     flags = (f"rr{os.environ.get('CLAUSELEDGER_RERANK', '1')}"
              f"-gr{os.environ.get('CLAUSELEDGER_GRADE', '1')}"
              f"-pl{os.environ.get('CLAUSELEDGER_PLAN', '1')}")
-    return f"v3-{flags}-{_corpus_hash()}"
+    return f"v4-{flags}-{_corpus_hash()}"
 
 
 def _load_cache(path: Path) -> dict:
@@ -54,12 +54,10 @@ def _one(q: dict, answers: dict[str, str]) -> dict:
     rank, state = G.clause_rank(q, ans, hits=hits)
     aec = G.answer_evidence_coverage(q, ans, hits=hits)
     ref = G.refusal(q)
-    tax = ("stale_gold" if state == "stale_gold"
-           else ("ok" if (aec["hit"] and rank) else
-                 ("retrieval_miss" if rank is None else "sentence_missed")))
+    tax = G.classify(aec["hit"], rank, state, ref)
     return {"id": q["id"], "split": q.get("split"), "rank": rank, "state": state,
             "aec": aec["hit"], "items": aec["items"], "chars": aec["chars"],
-            "outcome": ref["outcome"], "taxonomy": tax}
+            "outcome": ref["outcome"], "refusal": ref, "taxonomy": tax}
 
 
 def evaluate(rows: list[dict], answers: dict[str, str], workers: int, use_cache: bool) -> list[dict]:
@@ -75,7 +73,11 @@ def evaluate(rows: list[dict], answers: dict[str, str], workers: int, use_cache:
         print(f"  算了 {len(todo)} 题（{time.time()-t0:.0f}s，{workers} 线程）", file=sys.stderr)
         if use_cache:
             cp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-    return [cache[q["id"]] for q in rows]
+    out = [cache[q["id"]] for q in rows]
+    for r in out:  # 分类规则可能改过，用 row 里已有的字段重算，不必重跑检索
+        ref = r.get("refusal") or {"outcome": r.get("outcome"), "kind": r.get("outcome")}
+        r["taxonomy"] = G.classify(bool(r.get("aec")), r.get("rank"), r.get("state", ""), ref)
+    return out
 
 
 def negatives(split: str | None) -> dict:
@@ -110,8 +112,12 @@ def main(argv: list[str] | None = None) -> int:
 
     neg = negatives(splits[0] if len(splits) == 1 else None)
     false_refused = sum(1 for r in rows if r["outcome"] != "answer")
+    # 金标错位（stale_gold）的题，无法判断"该不该答"；按可核对子集另报一个数。
+    live_rows = [r for r in rows if r.get("state") != "stale_gold"]
+    false_refused_live = sum(1 for r in live_rows if r["outcome"] != "answer")
     res = {"suite": args.suite, "splits": splits, "rows": rows, "negatives": neg,
-           "false_refused": false_refused, "rerank": os.environ.get("CLAUSELEDGER_RERANK", "1"),
+           "false_refused": false_refused,
+           "false_refused_live": false_refused_live, "n_live": len(live_rows), "rerank": os.environ.get("CLAUSELEDGER_RERANK", "1"),
            "corpus": R.corpus_version()}
     if args.debug_rank:
         n = len(rows)
