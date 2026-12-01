@@ -68,6 +68,8 @@ def _key(query: str, texts: list[str]) -> str:
 
 
 def _cache_get(k: str) -> dict | None:
+    if os.environ.get("CLAUSELEDGER_EVAL_TRIAL"):
+        return None
     if not CACHE.exists():
         return None
     try:
@@ -77,6 +79,8 @@ def _cache_get(k: str) -> dict | None:
 
 
 def _cache_put(k: str, v: dict) -> None:
+    if os.environ.get("CLAUSELEDGER_EVAL_TRIAL"):
+        return
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     data = {}
     if CACHE.exists():

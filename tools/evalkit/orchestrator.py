@@ -83,10 +83,13 @@ def manifest() -> dict:
 
 
 # ---------------------------------------------------------------- running
-def _env(run_dir: Path) -> dict:
+def _env(run_dir: Path, trial: int = 0) -> dict:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT)
     env["EVAL_RUN_DIR"] = str(run_dir)
+    if trial:
+        # 让每次 trial 绕开 LLM 缓存：否则三次重复读到同一份模型输出，pass^k 恒等于 1
+        env["CLAUSELEDGER_EVAL_TRIAL"] = str(trial)
     return env
 
 
@@ -99,7 +102,7 @@ def _freeze_target(run_dir: Path) -> Path | None:
     return cands[-1] if cands else None
 
 
-def _run_once(suite: SU.Suite, run_dir: Path, tag: str, timeout: int) -> dict:
+def _run_once(suite: SU.Suite, run_dir: Path, tag: str, timeout: int, trial: int = 0) -> dict:
     if suite.name == "freeze":
         target = _freeze_target(run_dir)
         if target is None:
@@ -114,7 +117,7 @@ def _run_once(suite: SU.Suite, run_dir: Path, tag: str, timeout: int) -> dict:
         cmd = [sys.executable, "-m", suite.module, *suite.args]
     t0 = time.time()
     try:
-        p = subprocess.run(cmd, cwd=ROOT, env=_env(run_dir), capture_output=True, text=True,
+        p = subprocess.run(cmd, cwd=ROOT, env=_env(run_dir, trial), capture_output=True, text=True,
                            timeout=timeout)
         rc, out_s, err_s = p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired as e:
@@ -290,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         for i in range(k):
             tag = s.name if k == 1 else f"{s.name}-{i + 1}"
             print(f"[run ] {tag} ...", file=sys.stderr)
-            res = _run_once(s, run_dir, tag, args.timeout)
+            res = _run_once(s, run_dir, tag, args.timeout, trial=i if k > 1 else 0)
             collected = _collect(s, res, run_dir, tag)
             results.append(collected | {"skipped": None})
             print(f"[done] {tag} exit={res['exit']} {res['seconds']}s", file=sys.stderr)

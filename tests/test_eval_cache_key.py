@@ -39,3 +39,10 @@ def test_model_id_changes_key(monkeypatch):
     a = R._cfg()
     monkeypatch.setenv("CLAUSELEDGER_MODEL", "m2")
     assert R._cfg() != a
+
+
+def test_trial_gets_fresh_key(monkeypatch):
+    monkeypatch.delenv("CLAUSELEDGER_EVAL_TRIAL", raising=False)
+    k0 = R._cfg()
+    monkeypatch.setenv("CLAUSELEDGER_EVAL_TRIAL", "2")
+    assert R._cfg() != k0

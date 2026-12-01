@@ -62,6 +62,9 @@ def _cfg() -> str:
         except Exception:  # noqa: BLE001
             pass
     raw = f"{_code_hash()}|{_corpus_hash()}|{flags}|{_model_ids()}|{ver}"
+    trial = os.environ.get("CLAUSELEDGER_EVAL_TRIAL")
+    if trial:  # 稳定性实验：每次 trial 独立缓存，避免"三次读到同一份结果"
+        raw += f"|trial={trial}"
     return f"v5-{hashlib.sha256(raw.encode()).hexdigest()[:16]}-{flags}"
 
 
