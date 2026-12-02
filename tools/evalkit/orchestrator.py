@@ -198,6 +198,8 @@ def _summary(results: list[dict], man: dict, trials: int) -> dict:
             n = len(rows)
             if n:
                 live = [x for x in rows if x.get("state") != "stale_gold"]
+                out.setdefault("m1a", {})[r["tag"]] = r.get("m1a") or {"hit": 0, "n": 0}
+                out.setdefault("m1b", {})[r["tag"]] = r.get("m1b") or {"hit": 0, "n": 0}
                 out.setdefault("m1", {})[r["tag"]] = {
                     "splits": d.get("splits"), "aec": round(sum(1 for x in rows if x.get("aec")) / n, 3), "n": n,
                     "live_n": len(live),
@@ -241,7 +243,13 @@ def _render(summary: dict) -> str:
         "| 指标 | 值 | 来源 |", "|---|---|---|",
     ]
     for tag, m in (summary.get("m1") or {}).items():
-        lines.append(f"| M1 证据覆盖（{tag}） | {m['aec']:.0%}（n={m['n']}，可核对 {m['live_n']}，stale {m['stale']}） | {tag} |")
+        lines.append(f"| AEC 证据覆盖（{tag}） | {m['aec']:.0%}（n={m['n']}，可核对 {m['live_n']}，stale {m['stale']}） | {tag} |")
+    for tag, m in (summary.get("m1a") or {}).items():
+        if m.get("n"):
+            lines.append(f"| M1a 文档级召回（{tag}） | {m['hit']}/{m['n']} = {m['hit']/m['n']:.0%} | {tag} |")
+    for tag, m in (summary.get("m1b") or {}).items():
+        if m.get("n"):
+            lines.append(f"| M1b 条款级召回（{tag}） | {m['hit']}/{m['n']} = {m['hit']/m['n']:.0%} | {tag} |")
         lines.append(f"| EvidenceRecall@5（{tag}） | {m['recall5']:.0%} | {tag} |")
     for tag, m in (summary.get("m2") or {}).items():
         lines.append(

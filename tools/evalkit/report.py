@@ -40,6 +40,12 @@ def render(title: str, res: dict) -> str:
     live = [r for r in rows if r.get("state") != "stale_gold"]
     aec = rate(sum(1 for r in rows if r.get("aec")), n)
     lines.append(f"| AEC 证据覆盖 | {pct(aec)} | 官方答案句出现在给模型的证据里；分母=全部 {n} 题 |")
+    off = [r for r in rows if r.get("doc_hit") is not None]
+    docs = rate(sum(1 for r in off if r.get("doc_hit")), len(off))
+    lines.append(f"| 文档级召回（M1a） | {pct(docs)} | 金标文件出现在最终证据里；分母=官方题 {len(off)} |")
+    sub = [r for r in rows if r.get("clause_hit") is not None]
+    cls = rate(sum(1 for r in sub if r.get("clause_hit")), len(sub))
+    lines.append(f"| 条款级召回（M1b） | {pct(cls)} | 金标条款（答案可逐字定位）在证据里；分母=lookup 子集 {len(sub)}，非随机 |")
     for k in (1, 5, 10):
         got = sum(1 for r in live if r.get("rank") and r["rank"] <= k)
         lines.append(f"| EvidenceRecall@{k} | {pct(rate(got, len(live)))} | 前 {k} 条并起来能覆盖答案句；分母=可核对 {len(live)} 题 |")

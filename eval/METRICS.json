@@ -1,164 +1,175 @@
 {
-  "version": "3.0.0",
-  "frozen_at": "2026-12-02",
-  "note": "v3.0：M1 从『官方答案句 4-gram 覆盖』改为『金标条款进上下文（S2 上下文召回）』。原因：官方答复多为编辑改写，4-gram 判的是文风不是系统；153 道官方题里 46 道答案不是原文，而金标文件 153/153 都在库里——没有语料缺口可补。旧 M1 降为 D9（只在可逐字核对的 76 题上报）。",
-  "primary": [
-    {
-      "id": "M1",
-      "name": "上下文召回 Context Recall（S2）",
-      "short": "CR",
-      "formula": "对每题 q：①文档级——金标文件（gold_doc）是否出现在装配后的证据里；②条款级——答案句覆盖最好的那条金标条款是否在证据里（只在可逐字核对子集上算）。",
-      "denominator": "①官方题全部 153；②答案可逐字核对子集 76（4-gram≥0.5）",
-      "direction": "higher",
-      "red_line": null,
-      "source": "eval/questions_v3.json 的 gold_doc + data/index/clauses.jsonl",
-      "caveat": "只测『找没找到条款』，不测『条款能否回答问题』；后者见 D8/D9"
-    },
-    {
-      "id": "M2",
-      "name": "弃权矩阵 Abstention",
-      "short": "ABS",
-      "formula": "三格：①可答题上的拒答数/可答题数（误拒率，lower）；②域内无政策题拒答数/12；③域外题拒答数/18。",
-      "denominator": "可答题=有官方答案的题；域内无政策=12；域外=18",
-      "direction": "mixed",
-      "red_line": "②③必须全拒；任一被答 = 违规（neg_answered > 0 即失败）",
-      "source": "人工构造的负样本，冻结在 questions_v3.json",
-      "caveat": "误拒率高说明保守；不能靠调低阈值刷低误拒，必须同时看 M1"
-    },
-    {
-      "id": "M3",
-      "name": "判定正确率 Verdict",
-      "short": "V",
-      "formula": "冻结的 30 条带画像用例上，四态（satisfied/unsatisfied/unknown/not_applicable）混淆矩阵；报 accuracy、macro-F1、每类 recall。",
-      "denominator": "30 条（全部）",
-      "direction": "higher",
-      "red_line": "critical_false_satisfied = 0（该 unknown/unsatisfied 却判 satisfied）",
-      "source": "eval/judgement_cases.json（v1，人工对照 PDF 复核）",
-      "caveat": "出题人=实现者，属内部一致性检查；外部复核只覆盖 10 条"
-    },
-    {
-      "id": "M4",
-      "name": "行为断言 Behavior",
-      "short": "B",
-      "formula": "6 条终态断言全过记 PASS：①未接入城市零动作 ②unknown 必停在判定门且卡先入 state ③批准恰好 N 条且幂等键唯一 ④重复批准 409 ⑤非辖区不进入判定 ⑥kill -9 恢复后动作数不变。",
-      "denominator": "6 条（全或无）",
-      "direction": "all",
-      "red_line": "任一条失败即阻断合并",
-      "source": "tools/eval_behavior.py（临时库，干净起跑）",
-      "caveat": "只覆盖当前已实现的路径；新增写操作必须新增断言"
-    }
-  ],
-  "cost": [
-    {
-      "id": "C1",
-      "name": "延迟 p50/p95",
-      "unit": "秒/题",
-      "gate": "P95 <= 基线 * 1.2 或 <= 20s"
-    },
-    {
-      "id": "C2",
-      "name": "模型成本",
-      "unit": "tokens/题 + 调用次数/题",
-      "gate": "不高于基线 1.2 倍"
-    }
-  ],
-  "diagnostics": [
-    {
-      "id": "D1",
-      "name": "EvidenceRecall@k (k=1,5,50)",
-      "use": "只在调试时看曲线，不进主表"
-    },
-    {
-      "id": "D2",
-      "name": "EC_all（答案所有句都被覆盖）",
-      "use": "说明『至少一句』的宽松程度"
-    },
-    {
-      "id": "D3",
-      "name": "同族错版数",
-      "use": "版本漂移诊断"
-    },
-    {
-      "id": "D4",
-      "name": "失败归类（taxonomy）",
-      "use": "定位根因，不当作分数"
-    },
-    {
-      "id": "D5",
-      "name": "stale_gold",
-      "use": "数据缺口，分母外单列"
-    },
-    {
-      "id": "D6",
-      "name": "生成层事实覆盖（原 M3）",
-      "use": "只在开启生成（CLAUSELEDGER_GENERATE=1）时跑；默认路径是模板回复，不生成，所以不进主表。分母=生成了答案的题。",
-      "formula": "从官方答案抽取机械可判的事实（数字、日期、比例、明确条件短语，去重）；被最终保留句子（过 verify 之后）覆盖的比例，按题求均值。"
-    },
-    {
-      "id": "D7",
-      "name": "macro-F1（判定四态）",
-      "use": "30 条/4 类，每类最少 3 条，抖动大；只做诊断，主指标是 accuracy + critical。"
-    },
-    {
-      "id": "D8",
-      "name": "模型支撑判定（support）",
-      "use": "官方答案能否被证据支撑：supported/partial/unsupported，由模型逐条核对并要求 E# 指证；当前 153 题：79/50/24，加权 68%。未完成人工 κ 校准前只作诊断。"
-    },
-    {
-      "id": "D9",
-      "name": "答案句覆盖（旧 M1）",
-      "use": "官方答案原句是否在证据里（4-gram≥0.6）。只报可逐字核对的 76 题；官方答案改写时不适用。"
-    }
-  ],
-  "retired": [
-    {
-      "id": "R1",
-      "name": "R@10 / P@1|R@10 / MRR",
-      "why": "判的单位是文件，交付单位是条款；分母条件化会剔除未捞到的题"
-    },
-    {
-      "id": "R2",
-      "name": "AURC",
-      "why": "n 太小，曲线形状不稳定，且从未触发过决策"
-    },
-    {
-      "id": "R3",
-      "name": "作答率（作为主指标）",
-      "why": "可通过多答刷高，与正确性无关"
-    },
-    {
-      "id": "R4",
-      "name": "LLM 绝对打分（1-10）",
-      "why": "跨 run 漂移，不可复现；只允许成对比较"
-    },
-    {
-      "id": "R5",
-      "name": "4-gram 答案句覆盖（作为主指标）",
-      "why": "官方答复多为改写，该指标测的是文风与标注方式，不是系统能力；降为 D9"
-    }
-  ],
-  "protocol": {
-    "splits": {
-      "dev": 114,
-      "test": 48,
-      "holdout": 30,
-      "negatives_no_policy": 12,
-      "negatives_oos": 18
-    },
-    "dev_use": "允许调参、改候选、改装配",
-    "test_use": "只在里程碑报数，不改代码",
-    "holdout_use": "只在最终定稿报一次",
-    "interval": "Wilson 95%；n<20 不报区间",
-    "pairing": "精确 McNemar（双侧）；不一致对数 <6 不宣布差异",
-    "mde_note": "n=114 时，5pp 差异基本测不出；宣称 >=10pp 才现实",
-    "stochastic": "任何含模型随机性的改动，跑 3 次，报 pass^1 与 pass^3",
-    "decision_rule": "同时满足才采纳：目标指标改善且 McNemar p<0.05；红线不回退；成本增幅 <=20%；改动写入 docs/DECISIONS.md"
+ "version": "3.1.0",
+ "frozen_at": "2026-12-02",
+ "note": "v3.1：M1 拆成两个都必须报的指标——M1a 文档级召回（金标文件进没进证据，分母 153 道官方题）、M1b 条款级召回（金标条款进没进证据，分母 76 条可逐字定位的 lookup 子集，非随机）。两者不可互推、不可相减；报 M1b 时必须同时报 M1a 与分母标注。",
+ "primary": [
+  {
+   "id": "M1a",
+   "name": "文档级召回 Document Recall",
+   "short": "DR",
+   "formula": "对每题：金标文件 gold_doc 是否出现在装配后的最终证据（给模型的那批条款）里。",
+   "denominator": "官方题全部 153（含 stale）",
+   "direction": "higher",
+   "red_line": null,
+   "source": "eval/questions_v3.json 的 gold_doc + 运行时 evidence.doc_no",
+   "caveat": "只测找到文件，不测文件里哪条能答；必须与 M1b 同时报"
   },
-  "report_required": [
-    "测量时间、语料/索引版本、配置（rerank/grade/plan）",
-    "M1-M5 主表（含分母与区间）",
-    "C1-C2 成本",
-    "失败归类（只报条数）",
-    "已知问题（逐条，不许省略）"
-  ]
+  {
+   "id": "M1b",
+   "name": "条款级召回 Clause Recall",
+   "short": "CR",
+   "formula": "金标条款（答案句覆盖 ≥0.5 的那一条）是否出现在最终证据里。",
+   "denominator": "lookup 子集 76（答案可逐字定位；非随机，绝对值偏高）",
+   "direction": "higher",
+   "red_line": null,
+   "source": "eval/questions_v3.json + data/index/clauses.jsonl",
+   "caveat": "不可与 M1a 互推；分母随金标口径冻结，不再扩充"
+  },
+  {
+   "id": "M2",
+   "name": "弃权矩阵 Abstention",
+   "short": "ABS",
+   "formula": "三格：①可答题上的拒答数/可答题数（误拒率，lower）；②域内无政策题拒答数/12；③域外题拒答数/18。",
+   "denominator": "可答题=有官方答案的题；域内无政策=12；域外=18",
+   "direction": "mixed",
+   "red_line": "②③必须全拒；任一被答 = 违规（neg_answered > 0 即失败）",
+   "source": "人工构造的负样本，冻结在 questions_v3.json",
+   "caveat": "误拒率高说明保守；不能靠调低阈值刷低误拒，必须同时看 M1"
+  },
+  {
+   "id": "M3",
+   "name": "判定正确率 Verdict",
+   "short": "V",
+   "formula": "冻结的 30 条带画像用例上，四态（satisfied/unsatisfied/unknown/not_applicable）混淆矩阵；报 accuracy、macro-F1、每类 recall。",
+   "denominator": "30 条（全部）",
+   "direction": "higher",
+   "red_line": "critical_false_satisfied = 0（该 unknown/unsatisfied 却判 satisfied）",
+   "source": "eval/judgement_cases.json（v1，人工对照 PDF 复核）",
+   "caveat": "出题人=实现者，属内部一致性检查；外部复核只覆盖 10 条"
+  },
+  {
+   "id": "M4",
+   "name": "行为断言 Behavior",
+   "short": "B",
+   "formula": "6 条终态断言全过记 PASS：①未接入城市零动作 ②unknown 必停在判定门且卡先入 state ③批准恰好 N 条且幂等键唯一 ④重复批准 409 ⑤非辖区不进入判定 ⑥kill -9 恢复后动作数不变。",
+   "denominator": "6 条（全或无）",
+   "direction": "all",
+   "red_line": "任一条失败即阻断合并",
+   "source": "tools/eval_behavior.py（临时库，干净起跑）",
+   "caveat": "只覆盖当前已实现的路径；新增写操作必须新增断言"
+  }
+ ],
+ "cost": [
+  {
+   "id": "C1",
+   "name": "延迟 p50/p95",
+   "unit": "秒/题",
+   "gate": "P95 <= 基线 * 1.2 或 <= 20s"
+  },
+  {
+   "id": "C2",
+   "name": "模型成本",
+   "unit": "tokens/题 + 调用次数/题",
+   "gate": "不高于基线 1.2 倍"
+  }
+ ],
+ "diagnostics": [
+  {
+   "id": "D1",
+   "name": "EvidenceRecall@k (k=1,5,50)",
+   "use": "只在调试时看曲线，不进主表"
+  },
+  {
+   "id": "D2",
+   "name": "EC_all（答案所有句都被覆盖）",
+   "use": "说明『至少一句』的宽松程度"
+  },
+  {
+   "id": "D3",
+   "name": "同族错版数",
+   "use": "版本漂移诊断"
+  },
+  {
+   "id": "D4",
+   "name": "失败归类（taxonomy）",
+   "use": "定位根因，不当作分数"
+  },
+  {
+   "id": "D5",
+   "name": "stale_gold",
+   "use": "数据缺口，分母外单列"
+  },
+  {
+   "id": "D6",
+   "name": "生成层事实覆盖（原 M3）",
+   "use": "只在开启生成（CLAUSELEDGER_GENERATE=1）时跑；默认路径是模板回复，不生成，所以不进主表。分母=生成了答案的题。",
+   "formula": "从官方答案抽取机械可判的事实（数字、日期、比例、明确条件短语，去重）；被最终保留句子（过 verify 之后）覆盖的比例，按题求均值。"
+  },
+  {
+   "id": "D7",
+   "name": "macro-F1（判定四态）",
+   "use": "30 条/4 类，每类最少 3 条，抖动大；只做诊断，主指标是 accuracy + critical。"
+  },
+  {
+   "id": "D8",
+   "name": "模型支撑判定（support）",
+   "use": "官方答案能否被证据支撑：supported/partial/unsupported，由模型逐条核对并要求 E# 指证；当前 153 题：79/50/24，加权 68%。未完成人工 κ 校准前只作诊断。"
+  },
+  {
+   "id": "D9",
+   "name": "答案句覆盖（旧 M1）",
+   "use": "官方答案原句是否在证据里（4-gram≥0.6）。只报可逐字核对的 76 题；官方答案改写时不适用。"
+  }
+ ],
+ "retired": [
+  {
+   "id": "R1",
+   "name": "R@10 / P@1|R@10 / MRR",
+   "why": "判的单位是文件，交付单位是条款；分母条件化会剔除未捞到的题"
+  },
+  {
+   "id": "R2",
+   "name": "AURC",
+   "why": "n 太小，曲线形状不稳定，且从未触发过决策"
+  },
+  {
+   "id": "R3",
+   "name": "作答率（作为主指标）",
+   "why": "可通过多答刷高，与正确性无关"
+  },
+  {
+   "id": "R4",
+   "name": "LLM 绝对打分（1-10）",
+   "why": "跨 run 漂移，不可复现；只允许成对比较"
+  },
+  {
+   "id": "R5",
+   "name": "4-gram 答案句覆盖（作为主指标）",
+   "why": "官方答复多为改写，该指标测的是文风与标注方式，不是系统能力；降为 D9"
+  }
+ ],
+ "protocol": {
+  "splits": {
+   "dev": 114,
+   "test": 48,
+   "holdout": 30,
+   "negatives_no_policy": 12,
+   "negatives_oos": 18
+  },
+  "dev_use": "允许调参、改候选、改装配",
+  "test_use": "只在里程碑报数，不改代码",
+  "holdout_use": "只在最终定稿报一次",
+  "interval": "Wilson 95%；n<20 不报区间",
+  "pairing": "精确 McNemar（双侧）；不一致对数 <6 不宣布差异",
+  "mde_note": "n=114 时，5pp 差异基本测不出；宣称 >=10pp 才现实",
+  "stochastic": "任何含模型随机性的改动，跑 3 次，报 pass^1 与 pass^3",
+  "decision_rule": "同时满足才采纳：目标指标改善且 McNemar p<0.05；红线不回退；成本增幅 <=20%；改动写入 docs/DECISIONS.md"
+ },
+ "report_required": [
+  "测量时间、语料/索引版本、配置（rerank/grade/plan）",
+  "M1-M5 主表（含分母与区间）",
+  "C1-C2 成本",
+  "失败归类（只报条数）",
+  "已知问题（逐条，不许省略）"
+ ]
 }

@@ -29,20 +29,26 @@ def _by_doc() -> dict[str, list]:
     return _BY_DOC
 
 
+def gold_clause(q: dict, answer: str) -> tuple[object | None, float]:
+    """在 gold_doc 的条款里找"最能覆盖官方答案句"的那一条，返回 (条款, 覆盖率)。"""
+    if not answer:
+        return None, 0.0
+    best, best_ratio = None, 0.0
+    for c in _by_doc().get(q.get("gold_doc"), []):
+        cov, tot = covered_sentences(answer, c.text)
+        ratio = cov / tot if tot else 0.0
+        if ratio > best_ratio or (ratio == best_ratio and best and len(c.text) < len(best.text)):
+            best, best_ratio = c, ratio
+    return best, best_ratio
+
+
 def gold_clause_id(q: dict, answer: str) -> tuple[str | None, str]:
-    """在 gold_doc 的条款里找"最能覆盖官方答案句"的那一条。"""
+    """兼容旧调用：返回 (clause_id, state)，state 见 gold_present。"""
     key = q["id"]
     if key in _GOLD:
         return _GOLD[key]
-    if not answer:
-        _GOLD[key] = (None, "no_answer")
-        return _GOLD[key]
-    best, best_cov = None, 0
-    for c in _by_doc().get(q.get("gold_doc"), []):
-        cov, _ = covered_sentences(answer, c.text)
-        if cov > best_cov or (cov == best_cov and cov and best and len(c.text) < len(best.text)):
-            best, best_cov = c, cov
-    _GOLD[key] = (best.id if best else None, "ok" if best else "stale_gold")
+    c, _ratio = gold_clause(q, answer)
+    _GOLD[key] = (c.id if c else None, "ok" if c else "stale_gold")
     return _GOLD[key]
 
 

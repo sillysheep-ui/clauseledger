@@ -80,10 +80,17 @@ def _one(q: dict, answers: dict[str, str]) -> dict:
     hits = G.S.ranked_clauses(q.get("q_ctx") or q["q"], k=G.RANK_K)
     rank, state = G.clause_rank(q, ans, hits=hits)
     aec = G.answer_evidence_coverage(q, ans, hits=hits)
+    ev = G.assemble_from(hits)
+    ev_docs = {e.doc_no for e in ev}
+    ev_ids = {e.clause_id for e in ev}
+    gclause, gratio = G.gold_clause(q, ans)
+    doc_hit = bool(q.get("gold_doc") in ev_docs) if q.get("gold_doc") else None
+    clause_hit = (gclause.id in ev_ids) if (gclause is not None and gratio >= 0.5) else None
     ref = G.refusal(q)
     tax = G.classify(aec["hit"], rank, state, ref)
     return {"id": q["id"], "split": q.get("split"), "rank": rank, "state": state,
             "aec": aec["hit"], "items": aec["items"], "chars": aec["chars"],
+            "doc_hit": doc_hit, "clause_hit": clause_hit, "clause_ratio": round(gratio, 2),
             "outcome": ref["outcome"], "refusal": ref, "taxonomy": tax}
 
 
@@ -148,8 +155,12 @@ def main(argv: list[str] | None = None) -> int:
     live_rows = [r for r in rows if r.get("state") != "stale_gold"]
     false_refused_live = sum(1 for r in live_rows if r["outcome"] not in ("answer", "clarify"))
     _cost = _ledger.summarize(_ledger.stop(_tok))
+    off = [x for x in rows if x.get("doc_hit") is not None]
+    sub = [x for x in rows if x.get("clause_hit") is not None]
     res = {"suite": args.suite, "splits": splits, "rows": rows, "negatives": neg,
            "cost": _cost,
+           "m1a": {"hit": sum(1 for x in off if x["doc_hit"]), "n": len(off)},
+           "m1b": {"hit": sum(1 for x in sub if x["clause_hit"]), "n": len(sub)},
            "false_refused": false_refused,
            "false_refused_live": false_refused_live, "n_live": len(live_rows),
            "clarify": clarify, "rerank": os.environ.get("CLAUSELEDGER_RERANK", "1"),

@@ -56,6 +56,11 @@ def check(report: dict, spec: dict) -> tuple[list[str], list[str]]:
     else:
         warns.append("报告没有 negatives 段：无法校验 M2 红线")
 
+    m = (report.get("metrics") or report.get("summary") or {})
+    for key in ("m1a", "m1b"):
+        if key not in m and key not in report:
+            warns.append(f"缺 {key}（冻结口径 v3.1 要求文档级与条款级同时报）")
+
     if "false_refused" not in report or "n_live" not in report:
         warns.append("缺误拒/可核对分母（M2 第一格无法核对）")
 
