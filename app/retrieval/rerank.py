@@ -37,10 +37,11 @@ def enabled() -> bool:
 
 
 def top_n() -> int:
+    """重排输入条数。0 = 全部候选（标准做法：检索多少就重排多少）。"""
     try:
-        return int(os.environ.get("CLAUSELEDGER_RERANK_TOP", "40"))
+        return int(os.environ.get("CLAUSELEDGER_RERANK_TOP", "0"))
     except ValueError:
-        return 40
+        return 0
 
 
 def max_len(name: str) -> int:
@@ -133,13 +134,16 @@ def _predict(m, pairs: list[tuple[str, str]], batch_size: int = 8) -> list[float
     return scores
 
 
-def rerank(query: str, hits: list, top: int = 40) -> list:
-    """按 cross-encoder 分重排前 top 条，其余原样接在后面。失败时返回原列表。"""
+def rerank(query: str, hits: list, top: int = 0) -> list:
+    """按 cross-encoder 重排全部（top<=0）或前 top 条；失败时返回原列表。"""
     if len(hits) < 2:
         return hits
     try:
         m = _load()
-        head, tail = hits[:top], hits[top:]
+        if top and top > 0:
+            head, tail = hits[:top], hits[top:]
+        else:
+            head, tail = list(hits), []
         # 不按字符截断：条款完整交给模型，上限由 tokenizer(max_length) 决定
         texts = [item_text(h) for h in head]
         scores = _predict(m, [(query, t) for t in texts])

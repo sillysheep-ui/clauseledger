@@ -56,7 +56,10 @@ def _cfg() -> str:
              f"-gr{os.environ.get('CLAUSELEDGER_GRADE', '1')}"
              f"-pl{os.environ.get('CLAUSELEDGER_PLAN', '1')}"
              f"-rc{os.environ.get('CLAUSELEDGER_RERANK_CTX', '0')}"
-             f"-cx{os.environ.get('CLAUSELEDGER_CONTEXT', '0')}")
+             f"-cx{os.environ.get('CLAUSELEDGER_CONTEXT', '0')}"
+             f"-po{os.environ.get('CLAUSELEDGER_POOL', '0')}"
+             f"-rt{os.environ.get('CLAUSELEDGER_RERANK_TOP', '0')}"
+             f"-ts{os.environ.get('CLAUSELEDGER_TRACE_STAGES', '0')}")
     spec = Path("eval/METRICS.json")
     ver = "unknown"
     if spec.exists():
@@ -89,11 +92,19 @@ def _one(q: dict, answers: dict[str, str]) -> dict:
     gclause, gratio = G.gold_clause(q, ans)
     doc_hit = bool(q.get("gold_doc") in ev_docs) if q.get("gold_doc") else None
     clause_hit = (gclause.id in ev_ids) if (gclause is not None and gratio >= 0.5) else None
+    st = getattr(G.S, "LAST_STAGES", {}) or {}
+    pool_ids, rr_ids = st.get("pool") or [], st.get("ranked") or []
+    gid = gclause.id if (gclause is not None and gratio >= 0.5) else None
+    rank_pool = (pool_ids.index(gid) + 1) if (gid and gid in pool_ids) else None
+    rank_rerank = (rr_ids.index(gid) + 1) if (gid and gid in rr_ids) else None
     ref = G.refusal(q)
     tax = G.classify(aec["hit"], rank, state, ref)
     return {"id": q["id"], "split": q.get("split"), "rank": rank, "state": state,
             "aec": aec["hit"], "items": aec["items"], "chars": aec["chars"],
             "doc_hit": doc_hit, "clause_hit": clause_hit, "clause_ratio": round(gratio, 2),
+            "rank_pool": rank_pool, "rank_rerank": rank_rerank,
+            "pool_hit": (gid in pool_ids) if gid else None,
+            "rerank_hit": (gid in rr_ids) if gid else None,
             "outcome": ref["outcome"], "refusal": ref, "taxonomy": tax}
 
 

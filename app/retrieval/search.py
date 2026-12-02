@@ -132,6 +132,8 @@ class Answer:
     grades: dict | None = None
     # 多跳补检索的痕迹：补了哪些查询、加了几条证据（审计与界面都用它）。
     plan: dict | None = None
+    # 阶段打点（仅在 CLAUSELEDGER_TRACE_STAGES=1 时填）：池 / 重排后的 clause id 顺序。
+    stages: dict = field(default_factory=dict)
 
     @property
     def refused(self) -> bool:
@@ -388,6 +390,22 @@ class Pool:
     mode: str
     paths: dict
     agree: bool | None
+    pool_ids: list = field(default_factory=list)
+    ranked_ids: list = field(default_factory=list)
+
+
+# 最近一次检索的阶段打点（评测用；进程内串行，不并发）。
+LAST_STAGES: dict = {}
+
+
+def _trace() -> bool:
+    return os.environ.get("CLAUSELEDGER_TRACE_STAGES", "0") not in ("", "0", "false", "no")
+
+
+def _stages(p) -> dict:
+    pool = getattr(p, "pool_ids", None) or []
+    ranked = getattr(p, "ranked_ids", None) or []
+    return {"pool": pool, "ranked": ranked} if (pool or ranked) else {}
 
 
 def pool(query: str, k: int = 8, *, pool_size: int | None = None) -> Pool:
@@ -411,7 +429,11 @@ def pool(query: str, k: int = 8, *, pool_size: int | None = None) -> Pool:
     qt_ret = list(qt) + [t for term in rw.terms for t in tokenize(term)
                          if t not in qt and t not in QUESTION_WORDS]
     # 索引建在子块上（父子索引），取回的是子块，用 pid 回填父条款。
-    size = pool_size or min(len(children), max(k * 8, 60))
+    try:
+        _pool_env = int(os.environ.get("CLAUSELEDGER_POOL", "0") or 0)
+    except ValueError:
+        _pool_env = 0
+    size = pool_size or _pool_env or min(len(children), max(k * 8, 60))
     best, mode, paths = _candidates(query, qt_ret, retriever, children, size)
     _MODE = mode
     # 两路 top-1 是不是同一份文件：这不是分数，是两套视图有没有指向同一个答案。
@@ -494,6 +516,8 @@ def rank_candidates(cands: list[Cand], p: Pool, *, year: int | None,
     # 按"回答类型"挑条款：只在已排进前 5 的文件内部加分，不改"是哪个文件"。
     out = _answer_type_boost(p.query, out)
     out.sort(key=lambda h: h._rank, reverse=True)
+    if _trace():
+        p.pool_ids = [h.clause.id for h in out]
     # 可选重排是顺序的最终裁决者：重排完把顺序写回 `_rank`（量级不变，只做微小递减），
     # 这样后面的年份分层仍然生效。
     if _rerank.enabled() and len(out) > 1:
@@ -505,6 +529,9 @@ def rank_candidates(cands: list[Cand], p: Pool, *, year: int | None,
         out.sort(key=lambda h: (h._in_year, h._rank), reverse=True)
     else:
         out.sort(key=lambda h: h._rank, reverse=True)
+    if _trace():
+        p.ranked_ids = [h.clause.id for h in out]
+        LAST_STAGES.update({"pool": p.pool_ids, "ranked": p.ranked_ids})
     return out
 
 
@@ -560,33 +587,33 @@ def decide(p: Pool, out: list[Hit], *, k: int, as_of: str,
     if cov_low and not (jd is not None and jd.decision == "answer"):
         return Answer([], f"首条条款只覆盖 {out[0].coverage:.0%} 的提问词", "insufficient",
                       n_docs, len(out), searched=_searched(n_docs, len(p.qt)),
-                      gap=_gap(p.qt), as_of=as_of, plan=hop_info)
+                      gap=_gap(p.qt), as_of=as_of, plan=hop_info, stages=_stages(p))
     if jd is not None:
         if jd.decision == "refuse":
             return Answer([], jd.reason or "没有能直接支撑回答的条款", "no_direct_clause",
                           n_docs, len(out), searched=_searched(n_docs, len(p.qt)),
                           gap=_gap(p.qt), as_of=as_of, confidence="low",
-                          grades=jd.to_dict(), plan=hop_info)
+                          grades=jd.to_dict(), plan=hop_info, stages=_stages(p))
         hits = _attach_related(p.query, _grade.reorder(pool, jd.labels)[:k], p.clauses)
         if jd.decision == "ask" and jd.missing:
             return Answer(hits, "；".join(jd.missing[:3]), "clarify", n_docs, len(out),
                           searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
                           as_of=as_of, confidence="medium", conf_score=_ff,
-                          grades=jd.to_dict(), plan=hop_info)
+                          grades=jd.to_dict(), plan=hop_info, stages=_stages(p))
         return Answer(hits, "", "ok", n_docs, len(out),
                       searched=_searched(n_docs, len(p.qt)), gap=_gap(p.qt),
                       as_of=as_of, confidence=("high" if jd.decision == "answer" else "medium"),
-                      conf_score=_ff, grades=jd.to_dict(), plan=hop_info)
+                      conf_score=_ff, grades=jd.to_dict(), plan=hop_info, stages=_stages(p))
 
     if weak:
         return Answer(hits,
                       "没有找到直接对应的条款；以下文件与问题共享部分关键词，但可能不是你要的规定",
                       "no_direct_clause", n_docs, len(out),
                       searched=_searched(n_docs, len(p.qt)), as_of=as_of,
-                      confidence="low", conf_score=_ff, plan=hop_info)
+                      confidence="low", conf_score=_ff, plan=hop_info, stages=_stages(p))
     return Answer(hits, "", "ok", n_docs, len(out),
                   searched=_searched(n_docs, len(p.qt)), as_of=as_of,
-                  confidence="high", conf_score=_ff, plan=hop_info)
+                  confidence="high", conf_score=_ff, plan=hop_info, stages=_stages(p))
 
 
 def _prepare(query: str, k: int, *, as_of: str | None = None,
@@ -602,6 +629,7 @@ def _prepare(query: str, k: int, *, as_of: str | None = None,
     _MODE = "none"
     _RW = None
     _AGREE = None
+    LAST_STAGES.clear()
     reason = refuse_reason(query)
     _y = _year_of(query)
     _as_of = as_of or (f"{_y}-12-31" if _y else date.today().isoformat())
