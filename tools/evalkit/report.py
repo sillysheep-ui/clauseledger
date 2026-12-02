@@ -1,12 +1,13 @@
 """报告渲染：一张表 + 失败归类。规则见 docs/EVAL-SPEC.md §1。"""
 from __future__ import annotations
 
+import os
 from datetime import datetime
 from pathlib import Path
 
 from app.eval.metrics import Rate, rate
 
-CORPUS = Path("data/index/stats.json")
+CORPUS = Path(os.environ.get("CLAUSELEDGER_INDEX", "data/index")) / "stats.json"
 
 
 def corpus_version() -> str:

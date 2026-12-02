@@ -26,9 +26,10 @@ CACHE = Path("eval/cache")
 
 
 def _corpus_hash() -> str:
-    p = Path("data/index/stats.json")
+    idx = os.environ.get("CLAUSELEDGER_INDEX", "data/index")
+    p = Path(idx) / "stats.json"
     try:
-        return hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+        return hashlib.sha256(idx.encode() + p.read_bytes()).hexdigest()[:12]
     except FileNotFoundError:
         return "nocorpus"
 
