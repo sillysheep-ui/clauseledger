@@ -321,7 +321,8 @@ def main(argv: list[str] | None = None) -> int:
     summary = _summary(results, man, args.trials)
     (run_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), "utf-8")
     (run_dir / "summary.md").write_text(_render(summary), "utf-8")
-    LATEST.write_text(str(run_dir), "utf-8")
+    if RUNS in run_dir.parents:   # 测试用临时目录不要污染 eval/LATEST
+        LATEST.write_text(str(run_dir), "utf-8")
 
     failed = [r["tag"] for r in results if r["exit"] not in (0, None)]
     print(_render(summary))
