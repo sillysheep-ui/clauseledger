@@ -20,6 +20,15 @@ def test_flags_change_key(monkeypatch):
     assert R._cfg() != a
 
 
+def test_rerank_ctx_changes_key(monkeypatch):
+    monkeypatch.setattr(R, "_corpus_hash", lambda: "abc123")
+    monkeypatch.setattr(R, "_code_hash", lambda: "code001")
+    monkeypatch.delenv("CLAUSELEDGER_RERANK_CTX", raising=False)
+    a = R._cfg()
+    monkeypatch.setenv("CLAUSELEDGER_RERANK_CTX", "1")
+    assert R._cfg() != a
+
+
 def test_code_or_corpus_change_key(monkeypatch):
     monkeypatch.setenv("CLAUSELEDGER_RERANK", "1")
     monkeypatch.setattr(R, "_corpus_hash", lambda: "abc123")

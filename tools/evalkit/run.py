@@ -54,7 +54,9 @@ def _cfg() -> str:
     """缓存键 v5：代码 + 语料 + 开关 + 模型 + 口径版本，缺一不可。"""
     flags = (f"rr{os.environ.get('CLAUSELEDGER_RERANK', '1')}"
              f"-gr{os.environ.get('CLAUSELEDGER_GRADE', '1')}"
-             f"-pl{os.environ.get('CLAUSELEDGER_PLAN', '1')}")
+             f"-pl{os.environ.get('CLAUSELEDGER_PLAN', '1')}"
+             f"-rc{os.environ.get('CLAUSELEDGER_RERANK_CTX', '0')}"
+             f"-cx{os.environ.get('CLAUSELEDGER_CONTEXT', '0')}")
     spec = Path("eval/METRICS.json")
     ver = "unknown"
     if spec.exists():

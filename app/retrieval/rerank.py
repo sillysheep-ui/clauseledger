@@ -9,11 +9,13 @@
   CLAUSELEDGER_RERANK_MODEL=...      默认 BAAI/bge-reranker-v2-m3
   CLAUSELEDGER_RERANK_TOP=40         重排前 N 条条款
   CLAUSELEDGER_RERANK_MAXLEN=8192    单条最大 token；默认按模型定（v2-m3 8192，其他 512）
+  CLAUSELEDGER_RERANK_CTX=1          重排输入拼上条款上下文（默认关，实验用）
 
 输入不再做字符截断：条款是原子单位，截断交给 tokenizer，按模型上限走。
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -62,6 +64,49 @@ def model_id() -> str:
     return _DEFAULT_MODEL
 
 
+def ctx_enabled() -> bool:
+    """重排输入是否拼上条款上下文（Anthropic Contextual Retrieval 的完整形态）。"""
+    return os.environ.get("CLAUSELEDGER_RERANK_CTX", "0") not in ("", "0", "false", "no")
+
+
+_ctx: dict | None = None
+
+
+def _ctx_map() -> dict:
+    """clause_id -> 上下文。
+
+    `data/cache/ctx.json` 的键是生成时的**全局 pid**（子块序号），不是 clause_id；
+    索引 `clauses.jsonl` 的行号与 pid 一一对应（6,519 行 / 6,518 条上下文），
+    所以这里按行号把 pid 翻成 clause_id。
+    """
+    global _ctx
+    if _ctx is None:
+        try:
+            cache = Path(os.environ.get("CLAUSELEDGER_CTX_CACHE", "data/cache/ctx.json"))
+            idx = Path(os.environ.get("CLAUSELEDGER_INDEX", "data/index")) / "clauses.jsonl"
+            raw = json.loads(cache.read_text("utf-8")) if cache.exists() else {}
+            ids = [json.loads(line)["id"] for line in idx.read_text("utf-8").splitlines()]
+            out = {}
+            for k, v in raw.items():
+                i = int(k)
+                if 0 <= i < len(ids):
+                    out[ids[i]] = v
+            _ctx = out
+        except Exception:
+            _ctx = {}
+    return _ctx
+
+
+def item_text(h) -> str:
+    """重排输入：标题｜(上下文)｜原文。上下文只在显式开启时拼。"""
+    head = f"{h.clause.title}｜"
+    if ctx_enabled():
+        c = _ctx_map().get(str(getattr(h.clause, "id", "")))
+        if c:
+            return f"{head}{c}｜{h.clause.text}"
+    return f"{head}{h.clause.text}"
+
+
 def _load():
     global _model, _model_name
     name = model_id()
@@ -96,7 +141,7 @@ def rerank(query: str, hits: list, top: int = 40) -> list:
         m = _load()
         head, tail = hits[:top], hits[top:]
         # 不按字符截断：条款完整交给模型，上限由 tokenizer(max_length) 决定
-        texts = [f"{h.clause.title}｜{h.clause.text}" for h in head]
+        texts = [item_text(h) for h in head]
         scores = _predict(m, [(query, t) for t in texts])
         for i, h in enumerate(head):
             h._rr = float(scores[i])       # 决策层要用同一把尺子
