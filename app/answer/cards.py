@@ -173,7 +173,10 @@ def verdict_card(judgement: dict, hits: list[dict], as_of: str | None = None) ->
     missing, confirmed = [], []
     for it in v.get("items") or []:
         row = {"label": it.get("label"), "state": it.get("state"),
-               "points": it.get("points"), "page": it.get("page")}
+               "points": (it.get("points") or it.get("cap_points")),
+               "page": it.get("page"),
+               "id": it.get("id"),
+               "patch": (it.get("when") or {}) if it.get("state") == "unknown" else None}
         items.append(row)
         if it.get("state") == "unknown":
             missing.append(it.get("label"))
@@ -201,6 +204,7 @@ def verdict_card(judgement: dict, hits: list[dict], as_of: str | None = None) ->
         "score": {"known": known, "upper": upper, "standard": std, "gap": gap},
         "direct": v.get("direct"),
         "basis": confirmed[:12],
+        "items": items,
         "missing": missing,
         "evidence": _evidence(hits),
         "as_of": as_of,

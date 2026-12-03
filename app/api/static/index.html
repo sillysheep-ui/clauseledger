@@ -16,8 +16,8 @@
   <div id="coverage" class="coverage">覆盖范围加载中…</div>
 </header>
 
-<main class="stack">
-  <section class="col-left">
+<main class="layout">
+  <section class="stack">
     <form id="ask" class="ask" autocomplete="off">
       <label for="q">你要办什么事</label>
       <textarea id="q" rows="2" placeholder="例：硕士毕业，去五个新城工作，落户能加多少分？"></textarea>
@@ -42,7 +42,18 @@
       <ul id="runs" class="runs"><li class="muted">—</li></ul>
     </section>
   </section>
-
+  <aside class="side" id="side" hidden>
+    <div class="side-head"><span>判定</span><span class="hint" id="side-src"></span></div>
+    <div class="score"><b id="s-known">—</b><span class="of">/ <i id="s-std">—</i> 分</span>
+      <span class="gap" id="s-gap"></span></div>
+    <div class="vbar"><div class="vfill" id="s-fill"></div><div class="vtick" id="s-tick"></div></div>
+    <div class="axis"><span>已确认</span><span id="s-std-label">标准</span><span id="s-upper">上限</span></div>
+    <h3>已计分</h3>
+    <ul class="items" id="s-known-list"></ul>
+    <h3>缺项 <span class="hint">点一下补上</span></h3>
+    <ul class="items miss" id="s-miss-list"></ul>
+    <p class="note" id="s-note"></p>
+  </aside>
 </main>
 
 <details class="dev" id="dev">

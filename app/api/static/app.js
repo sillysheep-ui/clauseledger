@@ -271,12 +271,52 @@ function renderChat(state) {
   </div>`;
 }
 
+
+function renderSide(state) {
+  const side = $("#side");
+  const card = ((state.answer || {}).card) || null;
+  if (!side) return;
+  if (!card || card.kind !== "verdict") { side.hidden = true; return; }
+  const sc = card.score || {};
+  const known = sc.known || 0, std = sc.standard || 0, upper = sc.upper || 0;
+  side.hidden = false;
+  $("#side-src").textContent = card.method || "";
+  $("#s-known").textContent = known;
+  $("#s-std").textContent = std;
+  $("#s-gap").textContent = (sc.gap && sc.gap > 0) ? `至少还差 ${sc.gap} 分` : "";
+  const denom = Math.max(upper, std, 1);
+  $("#s-fill").style.width = `${Math.min(100, (known / denom) * 100)}%`;
+  $("#s-tick").style.left = `${Math.min(100, (std / denom) * 100)}%`;
+  $("#s-std-label").textContent = `标准 ${std}`;
+  $("#s-upper").textContent = `上限 ${upper}`;
+  const basis = (card.basis || []).slice(0, 8);
+  $("#s-known-list").innerHTML = basis.map((b) => `
+    <li><span>${esc(b.label)}</span><em>+${esc(b.points)}</em>
+      <span class="pg">第 ${esc(b.page)} 页</span></li>`).join("") || `<li class="muted">—</li>`;
+  const miss = ((card.items || []).filter((i) => i.state === "unknown" && i.patch));
+  $("#s-miss-list").innerHTML = miss.slice(0, 12).map((m) => `
+    <li><span>${esc(m.label)}</span>
+      <button class="add" data-patch='${esc(JSON.stringify(m.patch))}'>补上 +${esc(m.points)}</button></li>`).join("")
+    || `<li class="muted">没有待确认项</li>`;
+  $("#s-note").textContent = `判定来源：${card.source || "规则表"} · 模型只把结论翻成一句话，数字改不了。`;
+  side.querySelectorAll(".add").forEach((btn) => {
+    btn.onclick = () => {
+      let cur = {};
+      try { cur = JSON.parse($("#profile").value || "{}"); } catch (e) { cur = {}; }
+      Object.assign(cur, JSON.parse(btn.dataset.patch || "{}"));
+      $("#profile").value = JSON.stringify(cur);
+      $("#ask").requestSubmit();
+    };
+  });
+}
+
 function render(state) {
   current = state;
   const _card = (state.answer || {}).card || null;
   LAST = { q: state.question || LAST.q, clarify: !!(_card && _card.kind === "clarify") };
   $("#result").innerHTML = renderChat(state);
   wireMore($("#result"));
+  renderSide(state);
   renderGate(state.gate, state.run_id, state, "#chat-gate");
   const sp = $("#save-plan");
   if (sp) {

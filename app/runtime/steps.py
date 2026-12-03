@@ -104,7 +104,8 @@ def judge(state, decision):
                            "total_upper": v.total_upper, "standard": v.standard,
                            "gap": v.gap, "direct": v.direct,
                            "items": [{"id": i.id, "label": i.label, "state": i.state,
-                                      "points": i.points, "page": i.page} for i in v.items],
+                                      "points": i.points, "cap_points": i.cap_points,
+                                      "page": i.page, "when": i.when} for i in v.items],
                            "source": "luohu-2026"}
         return
     blocked = (state.answer or {}).get("kind") in ("not_covered", "out_of_domain")

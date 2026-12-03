@@ -54,6 +54,7 @@ class ItemResult:
     cap_points: int      # 该项满分
     page: int
     reason: str
+    when: dict | None = None   # 该项的判定条件（前端"补上"用）
 
 
 @dataclass
@@ -106,7 +107,8 @@ def evaluate(profile: dict, rules: dict | None = None) -> Verdict:
         st = _match(it["when"], profile)
         results[iid] = ItemResult(iid, it["label"], st, 0, int(it["points"]), int(it["page"]),
                                   "个人信息未提供" if st == "unknown" else
-                                  ("符合" if st == "satisfied" else "不符合"))
+                                  ("符合" if st == "satisfied" else "不符合"),
+                                  when=dict(it["when"]))
 
     # 互斥组：只保留分最高的一项，其余 satisfied → not_applicable
     for name, ids in EXCLUSIVE.items():
