@@ -430,7 +430,7 @@ def pool(query: str, k: int = 8, *, pool_size: int | None = None) -> Pool:
                          if t not in qt and t not in QUESTION_WORDS]
     # 索引建在子块上（父子索引），取回的是子块，用 pid 回填父条款。
     try:
-        _pool_env = int(os.environ.get("CLAUSELEDGER_POOL", "0") or 0)
+        _pool_env = int(os.environ.get("CLAUSELEDGER_POOL", "100") or 0)
     except ValueError:
         _pool_env = 0
     size = pool_size or _pool_env or min(len(children), max(k * 8, 60))

@@ -47,6 +47,22 @@ def render(title: str, res: dict) -> str:
     sub = [r for r in rows if r.get("clause_hit") is not None]
     cls = rate(sum(1 for r in sub if r.get("clause_hit")), len(sub))
     lines.append(f"| 条款级召回（M1b） | {pct(cls)} | 金标条款（答案可逐字定位）在证据里；分母=lookup 子集 {len(sub)}，非随机 |")
+    pool_rows = [r for r in rows if r.get("pool_hit") is not None]
+    if pool_rows:
+        pool = rate(sum(1 for r in pool_rows if r.get("pool_hit")), len(pool_rows))
+        lines.append(f"| 池内召回（S1a） | {pct(pool)} | 金标条款进候选池了吗；分母=lookup 子集 {len(pool_rows)} |")
+        rr_rows = [r for r in pool_rows if r.get("rank_rerank") is not None]
+        rr = rate(len(rr_rows), len(pool_rows))
+        lines.append(f"| 重排后召回（S1c） | {pct(rr)} | 金标条款还在重排输出里吗；分母={len(pool_rows)} |")
+        ranks = [r for r in pool_rows if r.get("rank_pool") and r.get("rank_rerank")]
+        if ranks:
+            up = sum(1 for r in ranks if r["rank_rerank"] < r["rank_pool"])
+
+            def _median(xs: list) -> float:
+                return sorted(xs)[len(xs) // 2]
+
+            lines.append(
+                f"| 重排名次变化 | {up}/{len(ranks)} 提升 | 中位：池内 {_median([r['rank_pool'] for r in ranks])} → 重排后 {_median([r['rank_rerank'] for r in ranks])} |")
     for k in (1, 5, 10):
         got = sum(1 for r in live if r.get("rank") and r["rank"] <= k)
         lines.append(f"| EvidenceRecall@{k} | {pct(rate(got, len(live)))} | 前 {k} 条并起来能覆盖答案句；分母=可核对 {len(live)} 题 |")
