@@ -1,4 +1,16 @@
-.PHONY: eval-pr eval-nightly eval-all eval-smoke eval-full eval-behavior eval-judge eval-memory eval-citation eval-gate eval-diff eval-trend eval-review
+.PHONY: install test index serve eval-pr eval-nightly eval-all eval-smoke eval-full eval-behavior eval-judge eval-memory eval-citation eval-gate eval-diff eval-trend eval-review
+
+install:
+	uv sync
+
+test:
+	uv run pytest -q
+
+index:
+	uv run python -m app.retrieval.index
+
+serve:
+	uv run python -m uvicorn app.api.server:app --port 8010
 
 eval-pr:
 	uv run python -m tools.evalkit --set pr
