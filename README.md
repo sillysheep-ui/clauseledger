@@ -1,7 +1,13 @@
 # ClauseLedger · 条款账本
 
+![ci](https://github.com/sillysheep-ui/clauseledger/actions/workflows/ci.yml/badge.svg)
+![license](https://img.shields.io/badge/license-MIT-black)
+![python](https://img.shields.io/badge/python-3.13-3776AB)
+
 > 输入你的情况，输出**你能办哪条政策、凭什么、还差什么**。
 > 每条结论都能点回官方原文的某一句；判不了就明说缺什么，而不是编一个答案。
+
+*Verdict-first retrieval for policy documents: retrieval only finds the clause, a rule table decides, and the LLM only explains — every claim traces back to a page and a character offset.*
 
 **一句话架构**：规则下结论，检索负责找条款，LLM 只负责解释。
 **名字取自账本**：只追加不覆盖、可对账、可回放。
@@ -12,6 +18,19 @@
 > 已接：SQLite 状态/事件、OTel span（`app/runtime/tracing.py`，落到 `data/runs/traces.jsonl`）、进程内工具层（`app/tools/service.py`）。
 > 没接：LangGraph、Postgres/pgvector、MCP、多租户 RLS、Agent 运行时（AgentScope 只在 `spikes/` 里验证过）。
 > 设计稿在 `docs/ARCHITECTURE.md` / `docs/FOUNDATION.md`，接了再改这一行。
+
+![工作台](docs/shots/demo-workbench.png)
+
+```bash
+make install          # uv sync，装依赖
+make test             # 250+ 单测，不需要语料
+make index            # 建条款索引（需要 data/processed，见下方说明）
+make serve            # http://127.0.0.1:8010/
+```
+
+> 仓库**不附政策原文**（`data/raw` 不入库，只留 sha256 与元数据）。要从零跑通服务，
+> 先按 [`docs/PIPELINE.md`](docs/PIPELINE.md) 的采集步骤抓取上海人社栏目（约 10 分钟），
+> 再 `make index && make serve`。只想看代码与评测，`make test` 即可。
 
 ---
 
@@ -38,7 +57,8 @@
 
 两个真实例子：`OFFI-001`（工伤预防申报材料）官方答案说"应提交实施方案、费用及测算依据"，
 卡片证据第八条写"应编制项目实施方案，提供项目费用测算依据"→ 命中；
-`OFFI-003`（正高级工程师评审依据）官方答案在文件**开头前言**里，前言没有编号、不进索引 → 未命中。
+`OFFI-003`（正高级工程师评审依据）官方答案在文件**开头前言**里——v0.3.24 起前言被建成
+合成条款（`path=['前言']`）进了索引，这类题已经救回；现在剩下的缺口主要是**语料里没有对应文件**。
 
 <details><summary>诊断指标（不当作答案质量）</summary>
 
@@ -76,7 +96,9 @@ bash ops/demo_recovery.sh          # 约 40 秒，两个中断点
 
 ## 看一眼
 
-![判定卡与审批](docs/shots/ui-verdict.png)
+对话式回复 + 审批在对话里：
+
+![对话与审批](docs/shots/demo-chat-gate.png)
 
 ```bash
 python -m uvicorn app.api.server:app --port 8010   # http://127.0.0.1:8010/
@@ -175,18 +197,18 @@ python -m uvicorn app.api.server:app --port 8010   # http://127.0.0.1:8010/
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | S1 采集 | 574 份正文 / 337 城登记、327 可达 / 6 孤儿 / 5 份 PDF 数字被丢已修 | **可用** |
-| S2 解析 | 5 种载体（HTML / PDF 文本层 / 扫描 OCR / DOCX / DOC），`v0.3.18` | **可用** |
+| S2 解析 | 5 种载体（HTML / PDF 文本层 / 扫描 OCR / DOCX / DOC）+ 表格结构，`v0.3.24` | **可用** |
 | S3 抽取 | 文号 100%、成文 78%、印发 99%、发文机关 100%、废止关系 143 条 | **可用** |
-| S4 结构化 | 5,983 条入索引条款 / 6,064 子块 / 编号七级 + `part`（正文 vs 附件） | **可用** |
+| S4 结构化 | 8,228 条条款 / 6,519 条叶条款入索引 / 编号七级 + `part`（正文 vs 附件）+ `path=['前言']` | **可用** |
 | S5 检索 | 混合召回 + 三态弃权（answer / no_direct_clause / refusal） | **可用** |
 | S6 判定 | 只有落户（37 项 / 248 分 / 四态 + 区间） | **单事项** |
-| S7 评测 | 227 题三档 + 口语 64 + 无政策 12 + 域外 30；分层与漏斗 | **可用** |
-| S8 编排 | 十一步状态机 / 两处 `interrupt` / 按条幂等 / 三张卡 / CLI + 四端点 | **无界面** |
+| S7 评测 | 官方 192 题（dev 114 / test 48 / holdout 30）+ 负样本 12/18 + 判定 30 + 行为 6；7 个套件、门禁、趋势 | **可用** |
+| S8 编排 | 11 步状态机 / 两处 `interrupt` / 按条幂等 / 单页工作台（两栏、缺项一键补参）| **可用** |
 
 **现在打开仓库，代码已经能跑一条完整链路**：`python -m tools.run "硕士毕业落户能加多少分" --profile your.json`
 ——会停在 `gate_action` 等你批，批准后写 3 条办理清单，再跑一次 `applied=0, reused=3`。
 
-还没有的：网页界面、第二个判定器、人工复核过的引用样本。
+还没有的：第二个判定器、合并单元格、跨页续表、多城正文、CI 在自托管 runner 实跑。
 
 ---
 
@@ -224,7 +246,23 @@ data/raw/        抓取的原文副本（不入库，可再生）
 tests/           单元与集成测试
 ```
 
-## 待定（写在这里，避免含糊）
+## 边界与待办（写在这里，避免含糊）
 
-- [ ] 首批城市清单与各自能力级别（L1 仅检索 / L2 可判定 / L3 可动作）
-- [ ] 许可证
+- [x] 许可证：MIT（`LICENSE`）
+- [x] 判定正确率：30 条带画像用例，30/30，`critical_false_satisfied = 0`
+- [ ] 首批城市清单与能力级别（L1 仅检索 / L2 可判定 / L3 可动作）
+- [ ] 合并单元格与跨页续表（`沪人社规〔2023〕4号` 目前是一张表存成 3 张）
+- [ ] CI 在自托管 runner 实跑（托管 runner 无语料，会 skip）
+
+## 仓库结构
+
+```
+app/            domain / retrieval / judgement / answer / runtime / api
+tools/          ingest（采集解析）、evalkit（评测）、jobs（定时）、scan、harvest
+rules/          规则表（YAML，人从 PDF 抄，每项带页码）
+eval/           冻结用例、口径（METRICS.json）、基线、报告
+citypacks/      城市站点契约（YAML）
+ops/            launchd 定时采集、恢复演示脚本
+docs/           设计、评测口径、决策与失败台账
+data/           原件（不入库，可再生）、派生索引、运行时库
+```
