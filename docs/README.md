@@ -83,7 +83,6 @@
 
 | 文档 | 内容 |
 |---|---|
-| [`LIMITS.md`](LIMITS.md) | 当前边界：覆盖、事项、表格、标注、CI |
 | [`REPRODUCE.md`](REPRODUCE.md) | 能复现什么、不能复现什么、环境要求、命令与时耗 |
 | [`DEPLOY.md`](DEPLOY.md) | 本机/服务器资源预算、迁移必换的三处、风险 |
 | [`CONVENTIONS.md`](CONVENTIONS.md) | 分支/提交/ADR 模板/评测节奏 |
