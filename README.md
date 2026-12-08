@@ -21,7 +21,8 @@
 | 判定怎么做（规则表 + 四态） | [`rules/`](rules/)、[`app/judgement/`](app/judgement/)、[`docs/LUOHU.md`](docs/LUOHU.md) |
 | 评测怎么做（套件 / 门禁 / 趋势） | [`tools/evalkit/`](tools/evalkit/)、[`eval/`](eval/)、[`docs/EVAL-AUTOMATION.md`](docs/EVAL-AUTOMATION.md) |
 | 设计取舍与失败记录 | [`docs/DECISIONS.md`](docs/DECISIONS.md)、[`docs/FAILURES.md`](docs/FAILURES.md) |
-| 复现步骤 | 下方「快速开始」、[`docs/DEPLOY.md`](docs/DEPLOY.md) |
+| 复现步骤 | [`docs/REPRODUCE.md`](docs/REPRODUCE.md)、下方「快速开始」 |
+| 全部文档 | [`docs/README.md`](docs/README.md)（按目的分类，不必全读） |
 
 > 仓库**不附政策原文**（`data/raw` 只留哈希与元数据）。完整跑通服务要先采集（约 10 分钟）；只看代码与评测，`make test` 即可。
 
@@ -176,7 +177,8 @@ make index            # 建条款索引（需要 data/processed）
 make serve            # http://127.0.0.1:8010/
 ```
 
-要跑通服务需要语料：按 [`docs/PIPELINE.md`](docs/PIPELINE.md) 采集上海人社栏目（约 10 分钟）→ `make index && make serve`。
+要跑通服务需要语料：按 [`docs/REPRODUCE.md`](docs/REPRODUCE.md) 采集（约 10 分钟）→ `make index && make serve`；
+哪些能复现、哪些不能（OCR 引擎、API 随机性、语料漂移）都写在那份文档里。
 只想看判定：`python -m tools.run "硕士毕业落户能加多少分" --profile your.json`。
 
 ## 仓库结构
@@ -206,6 +208,8 @@ data/           原件（不入库，可再生）、派生索引、运行时库
 
 | 文档 | 内容 |
 |---|---|
+| [`docs/README.md`](docs/README.md) | 全部文档的分类索引（15 分钟 / 1 小时两条阅读路线） |
+| [`docs/REPRODUCE.md`](docs/REPRODUCE.md) | 复现边界：能复现什么、不能复现什么、环境与时耗 |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | 六个关键决策：背景 / 选择 / 替代 / 代价 / 证据 |
 | [`docs/FAILURES.md`](docs/FAILURES.md) | 失败台账：现象、根因、修没修 |
 | [`docs/EVAL-SPEC-v2.md`](docs/EVAL-SPEC-v2.md) | 冻结的评测口径与指标-代码映射 |
