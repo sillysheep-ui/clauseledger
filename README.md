@@ -214,6 +214,13 @@ python -m uvicorn app.api.server:app --port 8010   # http://127.0.0.1:8010/
 
 ## 面试官导航（5 分钟）
 
+![一页架构](docs/design/architecture.png)
+
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — 六个关键决策：背景 / 选择 / 替代方案 / 代价 / 证据
+- [`docs/FAILURES.md`](docs/FAILURES.md) — 失败台账：现象、根因、修没修
+- [`docs/EVAL-SPEC-v2.md`](docs/EVAL-SPEC-v2.md) — 冻结的评测口径（`eval/METRICS.json` v3.2 是人读的机器版）
+- [`docs/PITCH.md`](docs/PITCH.md) — 简历四条、三分钟讲法、追问 Q&A
+
 1. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — 系统长什么样，八个环节各自的契约与验收
 2. [`docs/FOUNDATION.md`](docs/FOUNDATION.md) — 底座凭什么可信：执行 / 状态 / 副作用 / 门控 / 观测 / 版本，每节带出处
 3. [`docs/EVAL.md`](docs/EVAL.md) — 怎么证明它行：用例格式、指标门槛、消融、反刷分
